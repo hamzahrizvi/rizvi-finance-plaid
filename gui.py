@@ -154,7 +154,7 @@ def sandbox_borrower(data):
              (19, 120, "TESCO STORES"), (8, 120, "TFL TRAVEL CHARGE"), (14, 11, "NETFLIX.COM"), (20, 80, "KLARNA REPAYMENT")]
     tx = [{"date_transacted": day(start - off), "date_posted": day(start - off), "amount": amt, "description": name, "currency": "GBP"}
           for start in (85, 55, 25) for off, amt, name in month]   # Plaid Sandbox only keeps about the last 90 days
-    cfg = {"override_accounts": [{"type": "depository", "subtype": "checking", "starting_balance": 1450,
+    cfg = {"override_accounts": [{"type": "depository", "subtype": "checking", "starting_balance": 1450, "currency": "GBP",
                                   "meta": {"name": "Current account"}, "transactions": tx}]}
     r = plaid("/sandbox/public_token/create", institution_id="ins_59", initial_products=["transactions"],
               options={"override_username": "user_custom", "override_password": json.dumps(cfg)})

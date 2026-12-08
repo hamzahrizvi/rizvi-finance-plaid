@@ -355,6 +355,8 @@
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation-duration:.01ms !important; animation-delay:0s !important; animation-iteration-count:1 !important; transition-duration:.01ms !important; }
   }
+  /* Plaid draws a "Sandbox mode" bar at the bottom of its Link window; make the window taller so the bar sits below the screen */
+  iframe[id^="plaid-link-iframe"] { bottom:auto !important; height:calc(100% + 170px) !important; }
 </style>
 </head>
 <body class="locked">
@@ -1107,20 +1109,22 @@ function showTestBorrower() {
   const body = sheet("Test borrower");
   sheetHelp(body, "Replaces the banks linked now with a made-up Barclays customer: salary £2,000 a month, rent and bills £1,816, so £184 left each month.\n\nThe largest loan the affordability check approves is £1,000 over 12 months.");
   body.append(note("Swap your linked banks for a test customer."),
-    sbtn("Use test borrower", true, async () => {
-      closeSheet();
-      for (const b of [...S.banks]) await removeBank(b);
-      toast("Linking test borrower…");
-      if (!await api("sandbox_borrower")) return;
-      while (S.syncing) await new Promise(r => setTimeout(r, 300));
-      await syncFromServer();                          // adds the new bank once, same as a bank linked from the phone
-      toast("Test borrower linked. Try More → Take a loan");
-    }), sbtn("Cancel", false, closeSheet));
+    sbtn("Use test borrower", true, async () => { if (await useTestBorrower()) toast("Test borrower linked. Try More → Take a loan"); }),
+    sbtn("Cancel", false, closeSheet));
+}
+async function useTestBorrower() {
+  closeSheet();
+  for (const b of [...S.banks]) await removeBank(b);
+  toast("Linking test borrower…");
+  if (!await api("sandbox_borrower")) return false;
+  while (S.syncing) await new Promise(r => setTimeout(r, 300));
+  await syncFromServer();                            // adds the new bank once, same as a bank linked from the phone
+  return true;
 }
 
 // Take a loan: at signing the borrower approves repayments at their bank (commercial VRP), the way Kestrel would.
 // ponytail: flat 9.9% a year for the demo, no real pricing or affordability decision.
-function showLoan() {
+function showLoan(pre) {
   const body = sheet("Take a loan");
   body.append(note("Borrow, then approve repayments once at your bank."));
   let last = null;                                   // the latest affordability result, for the help text
@@ -1142,20 +1146,28 @@ function showLoan() {
     const end = new Date(); end.setMonth(end.getMonth() + m + 1);
     return {a, m, per, limit: Math.ceil(per * 2), until: end.toISOString().slice(0, 10)};
   };
+  if (pre) { box.querySelector("#loanAmt").value = pre.a; box.querySelector("#loanTerm").value = pre.m; }
   const show = () => { const c = calc(); box.querySelector("#loanSum").textContent = `${money(c.per)} a month for ${c.m} months`; };
   show();
   const verdict = document.createElement("div");
-  body.append(sbtn("Check affordability", true, () => {
+  const check = sbtn("Check affordability", true, () => {
     const c = calc();
     if (!(c.a > 0)) return toast("Enter an amount");
     if (!S.txs.length) return toast("Link a bank first so we can check affordability");
     const k = last = afford(c.per);
     verdict.innerHTML = ""; verdict.className = "info-box";
-    verdict.textContent = k.ok ? `Approved · ${money(k.spare)} left each month` : `Declined · only ${money(k.spare)} left each month. Try less or longer.`;
+    verdict.textContent = k.ok ? `Approved · ${money(k.spare)} left each month`
+      : k.spare < 0 ? `Declined · spending is ${money(-k.spare)} a month more than income.`
+      : `Declined · only ${money(k.spare)} left each month. Try less or longer.`;
     event(k.ok ? "Loan approved" : "Loan declined", `${money(c.a)} over ${c.m} months  ·  instalment ${money(c.per)}  ·  left over ${money(k.spare)}/month`, !k.ok);
     if (k.ok) verdict.append(sbtn("Accept and set up repayments", true, () => accept(c)));
+    // Plaid's standard test logins spend more than they earn, so every loan fails: offer the test customer instead
+    else if (!S.banks.some(b => /^Test borrower/.test(b.name)))
+      verdict.append(sbtn("Check with the test customer instead", false, async () => { if (await useTestBorrower()) showLoan({a: c.a, m: c.m, auto: true}); }));
     verdict.scrollIntoView({behavior: "smooth", block: "nearest"});
-  }), verdict);
+  });
+  body.append(check, verdict);
+  if (pre && pre.auto) check.click();
   async function accept(c) {
     const r = await api("vrp_start", {max_payment: c.limit, per_month: c.limit, until: c.until});
     if (!r) return;
