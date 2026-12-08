@@ -262,6 +262,12 @@ class H(BaseHTTPRequestHandler):
 
 if __name__ == "__main__":
     url = "http://127.0.0.1:8765"
+    # Windows lets a second server share the port and old copies keep answering, so refuse to start instead
+    ThreadingHTTPServer.allow_reuse_address = False
+    try:
+        server = ThreadingHTTPServer(("127.0.0.1", 8765), H)
+    except OSError:
+        raise SystemExit("Port 8765 is already in use: another gui.py is still running. Stop it first.")
     print("Plaid demo running at", url, "(Ctrl+C to stop)")
     webbrowser.open(url)
-    ThreadingHTTPServer(("127.0.0.1", 8765), H).serve_forever()
+    server.serve_forever()
