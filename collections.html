@@ -163,7 +163,7 @@ async function api(name, body = {}) {
   const res = await fetch("/api/" + name, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
   const out = await res.json();
   if (out.error) throw new Error(out.error);
-  log(out);
+  if (name !== "vrp_loan") log(out);                 // the loan lookup is local, not a Plaid call
   const r = out.response || {};
   if (out.status >= 300) throw new Error((r.error_code || "Error") + ": " + (r.error_message || ""));
   return r;
