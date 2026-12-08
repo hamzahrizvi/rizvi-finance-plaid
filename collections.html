@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Rizvi Finance · Repay by bank</title>
+<title>Rizvi Finance · Collections</title>
 <script src="https://cdn.plaid.com/link/v2/stable/link-initialize.js"></script>
 <style>
   :root { --navy:#00172e; --aqua:#5ee6ff; --dim:#a9c6ea; --good:#7cf0b4; --bad:#ff9aa8; --amber:#ffd27a;
@@ -56,6 +56,7 @@
   nav.top a.brand { color:#fff; font-weight:700; margin-right:auto; padding-left:0; }
   nav.top a.brand:hover { background:none; }
   header { align-items:center; margin-bottom:18px; }
+  .staff { font-size:11px; font-weight:600; background:var(--amber); color:var(--navy); border-radius:6px; padding:1px 6px; margin-left:6px; vertical-align:middle; }
   a.cta { background:var(--aqua); color:var(--navy); text-decoration:none; font-weight:600; padding:9px 14px; border-radius:10px; }
   .card { position:relative; }
   details.help { position:absolute; top:14px; right:14px; margin:0; z-index:3; }
@@ -71,17 +72,14 @@
 </head>
 <body>
 <nav class="top" aria-label="Sections">
-  <a class="brand" href="/?pane=home">Rizvi Finance</a>
-  <a href="/?pane=home">Home</a>
-  <a href="/?pane=accounts">Accounts</a>
-  <a href="/?pane=activity">Activity</a>
-  <a href="/?pane=insights">Insights</a>
-  <a class="on" href="/repay" aria-current="page">Loans</a>
+  <a class="brand" href="/collections">Rizvi Finance <span class="staff">Staff</span></a>
+  <a class="on" href="/collections" aria-current="page">Collections</a>
+  <a href="/loans">Borrower's view</a>
+  <a href="/?pane=advanced">Back to app</a>
 </nav>
 <main>
 <header>
-  <div><h1>Loan repayments</h1><div class="sub">Approve once at the bank, then each repayment is collected automatically.</div></div>
-  <a class="cta" href="/?sheet=loan">+ Take a new loan</a>
+  <div><h1>Collections</h1><div class="sub">Rizvi Finance staff: collect repayments within the limits the borrower approved at their bank.</div></div>
 </header>
 
 <div class="grid">
@@ -89,7 +87,7 @@
     <details class="help"><summary aria-label="Help">?</summary><div class="tip">
       Variable recurring payments (VRP). The borrower approves limits once at their bank, then Rizvi Finance collects each repayment within them, with no Direct Debit form.
       <br><br>A consent can't be revived once cancelled: the borrower sets up again or goes back to Direct Debit.</div></details>
-    <div class="step">Step 1 · Borrower approves repayments</div>
+    <div class="step">Borrower's consent</div>
     <h2>Repayment consent <span id="consentStatus" class="pill">not set up</span></h2>
     <div id="limits" class="limits" hidden>
       <div><span>Per payment</span><b id="lPay">-</b></div>
@@ -98,7 +96,7 @@
     </div>
     <div class="msg" id="setupMsg" role="status"></div>
     <button class="ghost" id="refreshConsent" disabled>Check status</button>
-    <button class="ghost" id="revoke" disabled>Borrower cancels it</button>
+    <button class="ghost" id="revoke" disabled>Test: borrower cancels</button>
     <details id="setupBox">
       <summary>Set up a new consent</summary>
       <div class="row">
@@ -121,10 +119,11 @@
 
   <section class="card">
     <details class="help"><summary aria-label="Help">?</summary><div class="tip">
-      Pick the bank result to test before collecting. It's applied the moment the payment is created, because the test bank completes a payment within seconds and a completed payment can't change.
+      In production a scheduled job collects on each due date; this button runs one collection now.
+      <br><br>Pick the bank result to test before collecting. It's applied the moment the payment is created, because the test bank completes a payment within seconds and a completed payment can't change.
       <br><br>Anything over the approved limit is refused by the bank whatever you pick.
       <br><br>For many UK banks INITIATED is the final success status, so receipt is confirmed on the bank statement by end_to_end_id.</div></details>
-    <div class="step">Step 2 · Rizvi Finance collects</div>
+    <div class="step">Collect</div>
     <h2>Collect a repayment</h2>
     <div class="row">
       <div><label for="amount">Amount (£)</label><input id="amount" type="number" min="0.01" step="0.01" value="150"></div>
@@ -229,13 +228,13 @@ const RESULT = {
   PAYMENT_STATUS_BLOCKED: ["Blocked", "Raise with Plaid, quote request_id"],
 };
 
-function paymentRow(id, amount, overLimit) {
+function paymentRow(id, amount, overLimit, time) {
   const empty = $("payments").querySelector("td[colspan]"); if (empty) empty.parentNode.remove();
   const tr = el("tr"), st = el("span", "pill wait", "Processing"), next = el("td", "next", "");
   const amt = el("td", null, gbp(amount)); amt.title = id;
   const stCell = el("td"); stCell.append(st);
   const chk = el("button", "ghost", "Refresh"); chk.onclick = () => check(); stCell.append(el("br"), chk);
-  tr.append(el("td", null, new Date().toLocaleTimeString("en-GB")), amt, stCell, next);
+  tr.append(el("td", null, (time ? new Date(time) : new Date()).toLocaleTimeString("en-GB")), amt, stCell, next);
   $("payments").prepend(tr);
   async function check() {
     try {
@@ -252,7 +251,11 @@ function paymentRow(id, amount, overLimit) {
 // Came from "Take a loan": prefill the instalment and pick up the consent the server already holds.
 const qAmt = new URLSearchParams(location.search).get("amount");
 if (qAmt) $("amount").value = qAmt;
-refreshConsent().catch(() => { $("setupBox").open = true; });
+refreshConsent().then(async () => {
+  const {payments} = await api("vrp_loan");
+  const max = parseFloat($("lPay").textContent.replace("£", ""));
+  for (const p of payments) paymentRow(p.payment_id, p.amount, p.amount > max, p.time)();
+}).catch(() => { $("setupBox").open = true; });
 
 $("pay").onclick = async () => {
   const amount = $("amount").value, outcome = $("outcome").value;

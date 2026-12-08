@@ -93,7 +93,7 @@ def remove(data):
 
 
 # --- Repay by bank (VRP): a separate Link flow, payment_initiation can't share a session with auth/identity/transactions.
-VRP = {}            # "recipient_id", "user_id", "client_user_id", "consent_id" (ponytail: one borrower, in memory)
+VRP = {}            # "recipient_id", "user_id", "client_user_id", "consent_id", "loan", "payments" (ponytail: one borrower, in memory)
 
 
 def vrp_start(data):
@@ -124,6 +124,8 @@ def vrp_start(data):
     if c["status"] >= 300:
         return c
     VRP["consent_id"] = c["response"]["consent_id"]
+    VRP["loan"] = data.get("loan") and {**data["loan"], "start": datetime.now().date().isoformat()}   # amount, months, per
+    VRP["payments"] = []
     body = dict(client_name="Rizvi Finance", user={"client_user_id": VRP["client_user_id"]}, user_id=VRP["user_id"],
                 country_codes=["GB"], language="en", products=["payment_initiation"],
                 payment_initiation={"consent_id": VRP["consent_id"]})
@@ -138,9 +140,22 @@ def vrp_start(data):
 
 def vrp_pay(data):
     """Collect one repayment under the consent. A fresh idempotency_key per attempt; Plaid de-duplicates a repeat for 48h."""
-    return plaid("/payment_initiation/consent/payment/execute", consent_id=VRP["consent_id"],
-                 amount={"currency": "GBP", "value": float(data["amount"])},
-                 idempotency_key=data.get("idempotency_key") or uuid.uuid4().hex, reference="RIZVILOAN1")
+    r = plaid("/payment_initiation/consent/payment/execute", consent_id=VRP["consent_id"],
+              amount={"currency": "GBP", "value": float(data["amount"])},
+              idempotency_key=data.get("idempotency_key") or uuid.uuid4().hex, reference="RIZVILOAN1")
+    if r["status"] < 300:                    # kept so the borrower's Loans page can show their payment history
+        VRP["payments"].append({"payment_id": r["response"]["payment_id"], "amount": float(data["amount"]),
+                                "time": datetime.now().isoformat(timespec="seconds"), "status": r["response"]["status"]})
+    return r
+
+
+def vrp_payment(data):
+    """Latest status from Plaid (stands in for the PAYMENT_STATUS_UPDATE webhook), saved on the stored payment."""
+    r = plaid("/payment_initiation/payment/get", payment_id=data["payment_id"])
+    for p in VRP.get("payments", []):
+        if p["payment_id"] == data["payment_id"] and r["status"] < 300:
+            p["status"] = r["response"]["status"]
+    return r
 
 
 def sandbox_borrower(data):
@@ -176,7 +191,9 @@ ROUTES = {
     "vrp_start": vrp_start,
     "vrp_consent": lambda d: plaid("/payment_initiation/consent/get", consent_id=VRP["consent_id"]),
     "vrp_pay": vrp_pay,
-    "vrp_payment": lambda d: plaid("/payment_initiation/payment/get", payment_id=d["payment_id"]),
+    "vrp_payment": vrp_payment,
+    "vrp_loan": lambda d: {"call": "loan", "sent": {}, "status": 200,
+                           "response": {"loan": VRP.get("loan"), "payments": VRP.get("payments", [])}},
     "vrp_simulate": lambda d: plaid("/sandbox/payment/simulate", payment_id=d["payment_id"], status=d["status"],
                                     webhook="https://127.0.0.1:8765/no-webhook-in-local-demo"),
     "vrp_revoke": lambda d: plaid("/payment_initiation/consent/revoke", consent_id=VRP["consent_id"]),
@@ -226,7 +243,8 @@ class H(BaseHTTPRequestHandler):
         if self.path.startswith("/export.zip"):
             name = f"plaid-api-log-{datetime.now():%Y%m%d-%H%M%S}.zip"
             return self._send(200, export_zip(), "application/zip", {"Content-Disposition": f'attachment; filename="{name}"'})
-        page = (HERE / ("repay.html" if self.path.startswith("/repay") else "gui.html")).read_text(encoding="utf-8")
+        pages = {"/loans": "loans.html", "/collections": "collections.html", "/repay": "collections.html"}
+        page = (HERE / next((f for path, f in pages.items() if self.path.startswith(path)), "gui.html")).read_text(encoding="utf-8")
         page = page.replace("{{LOGO}}", (HERE / "plaid-logo.svg").read_text(encoding="utf-8"))
         self._send(200, page.encode("utf-8"), "text/html; charset=utf-8")
 
@@ -243,7 +261,7 @@ class H(BaseHTTPRequestHandler):
             return self._send(400, json.dumps({"error": "That bank is no longer linked"}).encode(), "application/json")
         out = ROUTES[name](data)
         out["sent"] = mask(out["sent"])
-        if name != "status":
+        if name not in ("status", "vrp_loan"):
             LOG.append({"time": datetime.now().isoformat(timespec="seconds"),
                         "client": self.headers.get("X-Client", "web"), **out})
         self._send(200, json.dumps(out).encode(), "application/json")

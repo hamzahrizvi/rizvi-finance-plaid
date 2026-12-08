@@ -407,7 +407,7 @@
     <button data-pane="accounts"><svg class="ic"><use href="#i-bank"/></svg>Accounts</button>
     <button data-pane="activity"><svg class="ic"><use href="#i-list"/></svg>Activity</button>
     <button data-pane="insights"><svg class="ic"><use href="#i-insights"/></svg>Insights</button>
-    <button data-href="/repay"><svg class="ic"><use href="#i-loan"/></svg>Loans</button>
+    <button data-href="/loans"><svg class="ic"><use href="#i-loan"/></svg>Loans</button>
     <div class="nav-label d-only">Developer</div>
     <button data-pane="advanced"><svg class="ic"><use href="#i-tune"/></svg>Advanced</button>
   </nav>
@@ -502,6 +502,10 @@
         <div class="glass"><h2>Logs</h2>
           <p class="empty" style="margin:0">Every API call this server made, from the web and the phone, with request_ids. Zipped; no secret or access_token inside.</p>
           <a class="btn white full" id="exportLogs" href="/export.zip" download style="margin-top:12px"><svg class="ic"><use href="#i-export"/></svg>Export logs (.zip)</a>
+        </div>
+        <div class="glass"><h2>Collections</h2>
+          <p class="empty" style="margin:0">The lender's side of loan repayments: collect within the borrower's approved limits and see each bank result. Staff only, not part of the borrower's app.</p>
+          <a class="btn white full" href="/collections" style="margin-top:12px"><svg class="ic"><use href="#i-transfer"/></svg>Open collections</a>
         </div>
         <div class="glass"><h2>Test tools</h2>
           <p class="empty" style="margin:0">Expire login forces ITEM_LOGIN_REQUIRED, the error a real bank gives when consent lapses. Reconnect repairs it with Link update mode.</p>
@@ -1099,7 +1103,7 @@ function showMore() {
     srow("add", "Link another bank", () => startLink()),
     srow("deposit", "Take a loan", () => showLoan()),
     srow("add", "Use test borrower", () => showTestBorrower()),
-    srow("transfer", "Loan repayments", () => location.href = "/repay"),
+    srow("transfer", "My loan", () => location.href = "/loans"),
     srow("insights", "Insights", () => select("insights")),
     srow("tune", "Advanced", () => select("advanced")));
 }
@@ -1169,7 +1173,7 @@ function showLoan(pre) {
   body.append(check, verdict);
   if (pre && pre.auto) check.click();
   async function accept(c) {
-    const r = await api("vrp_start", {max_payment: c.limit, per_month: c.limit, until: c.until});
+    const r = await api("vrp_start", {max_payment: c.limit, per_month: c.limit, until: c.until, loan: {amount: c.a, months: c.m, per: c.per}});
     if (!r) return;
     event("Loan accepted", `${money(c.a)} over ${c.m} months  ·  consent ${r.consent_id} ${r.consent_status}`);
     closeSheet();                                    // Link's modal sits under the sheet otherwise
@@ -1178,7 +1182,7 @@ function showLoan(pre) {
       onSuccess: () => {
         event("Repayments approved at the bank", r.consent_id);
         const body = sheet("Loan agreed"); body.append(note(`Loan of ${money(c.a)} agreed. Repayments of ${money(c.per)} will be collected each month within the limits you approved.`),
-          sbtn("Collect first repayment", true, () => location.href = "/repay?amount=" + c.per), sbtn("Done", false, closeSheet));
+          sbtn("View my loan", true, () => location.href = "/loans"), sbtn("Done", false, closeSheet));
       },
       onExit: err => { event("Link closed", err ? `${err.error_code}  ${err.error_message}` : "before approving", !!err); if (!err) toast("Repayments not set up yet"); },
       onEvent: (name, md) => event(name, [md.institution_name, md.view_name, md.error_code].filter(Boolean).join("  ")),

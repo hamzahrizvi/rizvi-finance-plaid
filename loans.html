@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rizvi Finance · My loan</title>
+<style>
+  :root { --navy:#00172e; --aqua:#5ee6ff; --dim:#a9c6ea; --good:#7cf0b4; --bad:#ff9aa8; --amber:#ffd27a;
+          --glass:rgba(11,26,74,.35); --stroke:rgba(255,255,255,.14); }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.5 Inter, "Segoe UI", Arial, sans-serif; color:#fff;
+         background:linear-gradient(180deg,#00172e 0%,#0b2a5c 52%,#2b2b82 100%) fixed; }
+  main { max-width:900px; margin:0 auto; padding:28px 20px 60px; }
+  h1 { font-size:26px; margin:0; } h2 { font-size:17px; margin:0 0 10px; }
+  .sub { color:var(--dim); margin:4px 0 22px; }
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+  @media (max-width:760px) { .grid { grid-template-columns:1fr; } }
+  .card { background:var(--glass); border:1px solid var(--stroke); border-radius:14px; padding:18px; }
+  .big { font-size:34px; font-weight:700; margin:2px 0; }
+  .dim { color:var(--dim); font-size:13.5px; }
+  .bar { height:8px; border-radius:8px; background:rgba(255,255,255,.12); margin:14px 0 6px; overflow:hidden; }
+  .bar i { display:block; height:100%; background:var(--aqua); border-radius:8px; }
+  .limits { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin:10px 0; }
+  .limits div { background:rgba(0,0,0,.22); border-radius:10px; padding:10px 12px; }
+  .limits span { display:block; font-size:12px; color:var(--dim); } .limits b { font-size:17px; }
+  .pill { display:inline-block; padding:2px 9px; border-radius:20px; font-size:12px; font-weight:600; }
+  .ok { background:rgba(124,240,180,.18); color:var(--good); } .bad { background:rgba(255,154,168,.18); color:var(--bad); }
+  .wait { background:rgba(255,210,122,.18); color:var(--amber); }
+  ul.pay { list-style:none; padding:0; margin:0; }
+  ul.pay li { display:flex; justify-content:space-between; gap:12px; padding:11px 0; border-bottom:1px solid var(--stroke); }
+  ul.pay li:last-child { border-bottom:0; }
+  ul.pay small { display:block; color:var(--dim); font-size:12.5px; }
+  .amt { font-weight:600; white-space:nowrap; text-align:right; }
+  button, a.cta { font:inherit; cursor:pointer; border-radius:10px; padding:9px 14px; font-weight:600; text-decoration:none; display:inline-block; }
+  a.cta { background:var(--aqua); color:var(--navy); border:0; }
+  button.stop { background:transparent; color:var(--bad); border:1px solid rgba(255,154,168,.4); margin-top:8px; }
+  .msg { font-size:13.5px; margin-top:8px; }
+  nav.top { position:sticky; top:0; z-index:5; display:flex; gap:4px; align-items:center; overflow-x:auto; padding:10px 20px;
+            background:rgba(0,23,46,.85); backdrop-filter:blur(10px); border-bottom:1px solid var(--stroke); }
+  nav.top a { color:var(--dim); text-decoration:none; padding:7px 13px; border-radius:20px; white-space:nowrap; font-size:14px; }
+  nav.top a:hover { color:#fff; background:rgba(255,255,255,.06); }
+  nav.top a.on { color:#fff; background:rgba(255,255,255,.14); }
+  nav.top a.brand { color:#fff; font-weight:700; margin-right:auto; padding-left:0; }
+  nav.top a.brand:hover { background:none; }
+</style>
+</head>
+<body>
+<nav class="top" aria-label="Sections">
+  <a class="brand" href="/?pane=home">Rizvi Finance</a>
+  <a href="/?pane=home">Home</a>
+  <a href="/?pane=accounts">Accounts</a>
+  <a href="/?pane=activity">Activity</a>
+  <a href="/?pane=insights">Insights</a>
+  <a class="on" href="/loans" aria-current="page">Loans</a>
+</nav>
+<main>
+  <h1>My loan</h1>
+  <div class="sub" id="sub">Loading…</div>
+
+  <div id="none" class="card" hidden>
+    <h2>You don't have a loan yet</h2>
+    <p class="dim">Check what you can borrow using your linked banks, then approve repayments once at your bank.</p>
+    <a class="cta" href="/?sheet=loan">Take a loan</a>
+  </div>
+
+  <div id="has" hidden>
+    <div class="grid">
+      <section class="card">
+        <div class="dim">Next payment</div>
+        <div class="big" id="next">-</div>
+        <div class="dim" id="nextWhen"></div>
+        <div class="bar"><i id="barFill" style="width:0"></i></div>
+        <div class="dim" id="progress"></div>
+      </section>
+      <section class="card">
+        <h2>Repayments you approved <span id="cStatus" class="pill"></span></h2>
+        <div class="limits">
+          <div><span>Per payment</span><b id="lPay">-</b></div>
+          <div><span>Per month</span><b id="lMonth">-</b></div>
+          <div><span>Until</span><b id="lUntil">-</b></div>
+        </div>
+        <div class="dim" id="cNote">Approved at your bank. We can't take more than this.</div>
+        <button class="stop" id="stop" hidden>Stop repayments</button>
+        <div class="msg" id="msg" role="status"></div>
+      </section>
+    </div>
+    <section class="card" style="margin-top:16px">
+      <h2>Payments</h2>
+      <ul class="pay" id="payments"><li class="dim">No payments yet. Your first one is collected on the due date.</li></ul>
+    </section>
+  </div>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const gbp = v => v == null ? "-" : "£" + Number(v).toLocaleString("en-GB", {minimumFractionDigits: 2, maximumFractionDigits: 2});
+const day = d => new Date(d).toLocaleDateString("en-GB", {day: "numeric", month: "long", year: "numeric"});
+async function api(name, body = {}) {
+  const res = await fetch("/api/" + name, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
+  const out = await res.json();
+  if (out.error) throw new Error(out.error);
+  if (out.status >= 300) throw new Error((out.response || {}).error_message || "Something went wrong");
+  return out.response;
+}
+
+// Plaid payment status -> what the borrower is told. Collections decides the retry; the borrower just needs to know.
+const PAID = ["PAYMENT_STATUS_INITIATED", "PAYMENT_STATUS_EXECUTED", "PAYMENT_STATUS_SETTLED"];
+const SAY = {
+  PAYMENT_STATUS_AUTHORISING: ["Processing", "wait", "Your bank is sending it"],
+  PAYMENT_STATUS_INSUFFICIENT_FUNDS: ["Missed", "bad", "Not enough in your account. We'll try again on payday."],
+  PAYMENT_STATUS_FAILED: ["Didn't go through", "bad", "We'll try again shortly."],
+  PAYMENT_STATUS_REJECTED: ["Refused by your bank", "bad", "Nothing was taken."],
+  PAYMENT_STATUS_BLOCKED: ["On hold", "wait", "We're looking into it."],
+};
+
+async function load() {
+  let consent;
+  try { consent = await api("vrp_consent"); }
+  catch { $("sub").textContent = ""; $("none").hidden = false; $("has").hidden = true; return; }
+  const {loan, payments} = await api("vrp_loan");
+  // ponytail: refreshes pending payments on each load; production updates them from the PAYMENT_STATUS_UPDATE webhook
+  for (const p of payments.filter(p => p.status === "PAYMENT_STATUS_AUTHORISING"))
+    p.status = (await api("vrp_payment", {payment_id: p.payment_id}).catch(() => ({}))).status || p.status;
+  $("none").hidden = true; $("has").hidden = false;
+
+  const c = consent.constraints || {}, live = consent.status === "AUTHORISED";
+  $("lPay").textContent = gbp((c.max_payment_amount || {}).value);
+  $("lMonth").textContent = gbp((((c.periodic_amounts || [])[0] || {}).amount || {}).value);
+  $("lUntil").textContent = ((c.valid_date_time || {}).to || "").slice(0, 10) ? day(c.valid_date_time.to) : "-";
+  $("cStatus").textContent = live ? "Active" : consent.status === "REVOKED" ? "Stopped" : "Waiting for your bank";
+  $("cStatus").className = "pill " + (live ? "ok" : consent.status === "REVOKED" ? "bad" : "wait");
+  $("stop").hidden = !live;
+  if (consent.status === "REVOKED") $("cNote").textContent = "You stopped these repayments. Contact us to set them up again or pay by Direct Debit.";
+
+  const paid = payments.filter(p => PAID.includes(p.status)).length;
+  if (loan) {
+    const due = new Date(loan.start); due.setMonth(due.getMonth() + paid + 1);
+    $("sub").textContent = `${gbp(loan.amount)} over ${loan.months} months, taken ${day(loan.start)}`;
+    $("next").textContent = paid >= loan.months ? "Paid off" : gbp(loan.per);
+    $("nextWhen").textContent = paid >= loan.months ? "" : consent.status === "REVOKED" ? `was due ${day(due)}. Repayments are stopped.`
+      : `on ${day(due)}` + (live ? ", collected automatically" : "");
+    $("barFill").style.width = Math.min(100, paid / loan.months * 100) + "%";
+    $("progress").textContent = `${paid} of ${loan.months} payments made`;
+  } else {
+    $("sub").textContent = "Repayments by bank";
+    $("next").textContent = "-"; $("progress").textContent = `${paid} payments made`;
+  }
+
+  $("payments").textContent = "";
+  if (!payments.length) $("payments").innerHTML = '<li class="dim">No payments yet. Your first one is collected on the due date.</li>';
+  for (const p of [...payments].reverse()) {
+    const [label, cls, why] = PAID.includes(p.status) ? ["Paid", "ok", ""] : SAY[p.status] || [p.status, "wait", ""];
+    const li = document.createElement("li");
+    li.innerHTML = `<div><span class="pill ${cls}"></span><small></small></div><div class="amt"></div>`;
+    li.querySelector(".pill").textContent = label;
+    li.querySelector("small").textContent = day(p.time) + (why ? " · " + why : "");
+    li.querySelector(".amt").textContent = gbp(p.amount);
+    $("payments").append(li);
+  }
+}
+
+$("stop").onclick = async () => {
+  if (!confirm("Stop your loan repayments? You'll need to set them up again or pay another way. You can also do this in your banking app.")) return;
+  try { await api("vrp_revoke"); $("msg").textContent = "Repayments stopped."; await load(); }
+  catch (e) { $("msg").textContent = e.message; }
+};
+
+load().catch(e => $("sub").textContent = e.message);
+setInterval(() => load().catch(() => {}), 8000);   // picks up collections made while the page is open
+</script>
+</body>
+</html>
