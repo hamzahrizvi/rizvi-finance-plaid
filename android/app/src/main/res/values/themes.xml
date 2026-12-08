@@ -1,0 +1,135 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- light surfaces (bottom sheets) -->
+    <color name="navy">#00172E</color>
+    <color name="blue">#0A54C4</color>
+    <color name="cyan">#CCF8FF</color>
+    <color name="aqua">#5EE6FF</color>
+    <color name="ink">#111112</color>
+    <color name="dim">#5C6670</color>
+    <color name="line">#E3E6EA</color>
+    <color name="soft">#F6F7F9</color>
+    <color name="green">#0A7D4B</color>
+    <color name="warn">#C8102E</color>
+    <!-- dark screen -->
+    <color name="fg">#FFFFFF</color>
+    <color name="fg_dim">#A9C6EA</color>
+    <color name="good">#7CF0B4</color>
+    <color name="bad_fg">#FF9AA8</color>
+    <color name="hero_text">#CFE3FF</color>
+
+    <style name="AppThemeBase" parent="Theme.MaterialComponents.NoActionBar">
+        <item name="colorPrimary">@color/aqua</item>
+        <item name="colorPrimaryVariant">@color/navy</item>
+        <item name="colorSecondary">@color/aqua</item>
+        <item name="android:statusBarColor">@color/navy</item>
+        <item name="android:navigationBarColor">#2B2B82</item>
+        <item name="android:windowBackground">@drawable/screen</item>
+        <item name="android:textColorHint">#99A9C6EA</item>
+        <item name="bottomSheetDialogTheme">@style/Sheet</item>
+    </style>
+
+    <style name="AppTheme" parent="AppThemeBase" />
+
+    <!-- bottom sheets stay light, so they read as a separate layer -->
+    <style name="Sheet" parent="Theme.MaterialComponents.Light.BottomSheetDialog">
+        <item name="colorPrimary">@color/blue</item>
+        <item name="colorSecondary">@color/blue</item>
+    </style>
+
+    <!-- see-through card on the dark screen -->
+    <style name="Glass">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginStart">14dp</item>
+        <item name="android:layout_marginEnd">14dp</item>
+        <item name="android:layout_marginTop">14dp</item>
+        <item name="android:background">@drawable/glass</item>
+        <item name="android:orientation">vertical</item>
+        <item name="android:padding">18dp</item>
+    </style>
+
+    <style name="CardHead">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:orientation">horizontal</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:layout_marginBottom">6dp</item>
+    </style>
+
+    <style name="CardTitle">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:textSize">18sp</item>
+        <item name="android:letterSpacing">-0.01</item>
+        <item name="android:textColor">@color/fg</item>
+    </style>
+
+    <!-- small glass pill button -->
+    <style name="Chip">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:background">@drawable/chip_glass</item>
+        <item name="android:paddingStart">14dp</item>
+        <item name="android:paddingEnd">14dp</item>
+        <item name="android:paddingTop">7dp</item>
+        <item name="android:paddingBottom">7dp</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:textSize">14sp</item>
+        <item name="android:textColor">@color/fg</item>
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
+    </style>
+
+    <style name="Empty">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:paddingTop">6dp</item>
+        <item name="android:paddingBottom">6dp</item>
+        <item name="android:textSize">14sp</item>
+        <item name="android:textColor">@color/fg_dim</item>
+    </style>
+
+    <!-- every pane scrolls under the top bar and the floating bottom bar -->
+    <style name="Pane">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">match_parent</item>
+        <item name="android:clipToPadding">false</item>
+        <item name="android:paddingTop">78dp</item>
+        <item name="android:paddingBottom">112dp</item>
+        <item name="android:scrollbars">none</item>
+        <item name="android:overScrollMode">never</item>
+    </style>
+
+    <style name="PaneHead">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:orientation">horizontal</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:paddingStart">20dp</item>
+        <item name="android:paddingEnd">16dp</item>
+        <item name="android:paddingTop">8dp</item>
+    </style>
+
+    <style name="PaneTitle">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:textSize">32sp</item>
+        <item name="android:letterSpacing">-0.03</item>
+        <item name="android:textColor">@color/fg</item>
+    </style>
+
+    <style name="PaneSub">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:paddingStart">20dp</item>
+        <item name="android:paddingEnd">16dp</item>
+        <item name="android:paddingTop">2dp</item>
+        <item name="android:textSize">14sp</item>
+        <item name="android:textColor">@color/fg_dim</item>
+    </style>
+</resources>

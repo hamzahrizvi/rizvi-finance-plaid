@@ -1,0 +1,978 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Full-screen dot field behind everything, one pane at a time on top of it,
+  a fixed top bar, and a floating bottom bar that scrolls sideways. Profile opens over the lot.
+-->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/screen">
+
+    <com.rizvifinance.connect.NetView
+        android:id="@+id/net"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
+
+    <!-- ===== Home ===== -->
+    <ScrollView
+        android:id="@+id/paneHome"
+        style="@style/Pane">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:descendantFocusability="beforeDescendants"
+            android:focusableInTouchMode="true"
+            android:gravity="center_horizontal"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/status"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="30dp"
+                android:background="@drawable/pill_status"
+                android:paddingStart="12dp"
+                android:paddingTop="4dp"
+                android:paddingEnd="12dp"
+                android:paddingBottom="4dp"
+                android:text="Not connected"
+                android:textColor="#FFFFFF"
+                android:textSize="12sp" />
+
+            <TextView
+                android:id="@+id/homeLabel"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="18dp"
+                android:text="Total cash · GBP"
+                android:textColor="@color/fg_dim"
+                android:textSize="16sp" />
+
+            <TextView
+                android:id="@+id/balance"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="sans-serif-medium"
+                android:letterSpacing="-0.04"
+                android:text="£0.00"
+                android:textColor="#FFFFFF"
+                android:textSize="56sp" />
+
+            <TextView
+                android:id="@+id/accountLine"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:background="?android:attr/selectableItemBackground"
+                android:drawablePadding="8dp"
+                android:fontFamily="sans-serif-medium"
+                android:gravity="center"
+                android:padding="4dp"
+                android:text="Link a bank to see live balances"
+                android:textColor="@color/fg"
+                android:textSize="15sp" />
+
+            <TextView
+                android:id="@+id/connect"
+                android:layout_width="wrap_content"
+                android:layout_height="50dp"
+                android:layout_marginTop="28dp"
+                android:background="@drawable/btn_white"
+                android:clickable="true"
+                android:focusable="true"
+                android:fontFamily="sans-serif-medium"
+                android:gravity="center"
+                android:paddingStart="28dp"
+                android:paddingEnd="28dp"
+                android:text="Connect a bank"
+                android:textColor="@color/navy"
+                android:textSize="16sp" />
+
+            <TextView
+                android:id="@+id/accountsBtn"
+                android:layout_width="wrap_content"
+                android:layout_height="46dp"
+                android:layout_marginTop="28dp"
+                android:background="@drawable/chip_glass"
+                android:clickable="true"
+                android:focusable="true"
+                android:fontFamily="sans-serif-medium"
+                android:gravity="center"
+                android:paddingStart="24dp"
+                android:paddingEnd="24dp"
+                android:text="Accounts"
+                android:textColor="@color/fg"
+                android:textSize="16sp"
+                android:visibility="gone" />
+
+            <!-- Deposit, Withdraw, Transfer, More: round buttons, label underneath -->
+            <LinearLayout
+                android:id="@+id/actions"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="10dp"
+                android:layout_marginTop="34dp"
+                android:layout_marginEnd="10dp"
+                android:orientation="horizontal" />
+
+            <!-- notice: bank linked, or login expired -->
+            <LinearLayout
+                android:id="@+id/notice"
+                style="@style/Glass"
+                android:layout_marginTop="26dp"
+                android:visibility="gone">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal">
+
+                    <ImageView
+                        android:id="@+id/noticeIcon"
+                        android:layout_width="48dp"
+                        android:layout_height="48dp"
+                        android:background="@drawable/round_glass"
+                        android:padding="12dp"
+                        android:src="@drawable/ic_link"
+                        android:tint="#FFFFFF" />
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="14dp"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:id="@+id/noticeTitle"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:fontFamily="sans-serif-medium"
+                            android:textColor="@color/fg"
+                            android:textSize="17sp" />
+
+                        <TextView
+                            android:id="@+id/noticeText"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            android:lineSpacingMultiplier="1.15"
+                            android:textColor="@color/fg_dim"
+                            android:textSize="14sp" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="16dp"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:id="@+id/noticeLeft"
+                        android:layout_width="0dp"
+                        android:layout_height="46dp"
+                        android:layout_weight="1"
+                        android:background="@drawable/chip_glass"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:fontFamily="sans-serif-medium"
+                        android:gravity="center"
+                        android:text="Dismiss"
+                        android:textColor="@color/fg"
+                        android:textSize="15sp" />
+
+                    <TextView
+                        android:id="@+id/noticeRight"
+                        android:layout_width="0dp"
+                        android:layout_height="46dp"
+                        android:layout_marginStart="10dp"
+                        android:layout_weight="1"
+                        android:background="@drawable/btn_white"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:fontFamily="sans-serif-medium"
+                        android:gravity="center"
+                        android:textColor="@color/navy"
+                        android:textSize="15sp" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <LinearLayout style="@style/Glass">
+                <LinearLayout
+                    android:id="@+id/recent"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical">
+
+                    <TextView
+                        style="@style/Empty"
+                        android:text="Your latest transactions show here." />
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/seeAll"
+                    android:layout_width="match_parent"
+                    android:layout_height="44dp"
+                    android:layout_marginTop="4dp"
+                    android:background="?android:attr/selectableItemBackground"
+                    android:fontFamily="sans-serif-medium"
+                    android:gravity="center"
+                    android:text="See all"
+                    android:textColor="@color/fg_dim"
+                    android:textSize="15sp" />
+            </LinearLayout>
+        </LinearLayout>
+    </ScrollView>
+
+    <!-- ===== Accounts ===== -->
+    <ScrollView
+        android:id="@+id/paneAccounts"
+        style="@style/Pane"
+        android:visibility="gone">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <LinearLayout style="@style/PaneHead">
+                <TextView
+                    style="@style/PaneTitle"
+                    android:text="Accounts" />
+
+                <TextView
+                    android:id="@+id/addBank"
+                    style="@style/Chip"
+                    android:text="+  Add bank" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/accSub"
+                style="@style/PaneSub"
+                android:text="Link a bank to see its accounts." />
+
+            <LinearLayout style="@style/Glass">
+                <LinearLayout style="@style/CardHead">
+                    <TextView
+                        style="@style/CardTitle"
+                        android:text="Funding methods" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/funding"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical">
+
+                    <TextView
+                        style="@style/Empty"
+                        android:text="No bank linked yet." />
+                </LinearLayout>
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/othersCard"
+                style="@style/Glass"
+                android:visibility="gone">
+
+                <LinearLayout style="@style/CardHead">
+                    <TextView
+                        style="@style/CardTitle"
+                        android:text="Cards, loans and investments" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/others"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical" />
+            </LinearLayout>
+        </LinearLayout>
+    </ScrollView>
+
+    <!-- ===== Activity ===== -->
+    <ScrollView
+        android:id="@+id/paneActivity"
+        style="@style/Pane"
+        android:visibility="gone">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <LinearLayout style="@style/PaneHead">
+                <TextView
+                    style="@style/PaneTitle"
+                    android:text="Activity" />
+
+                <TextView
+                    android:id="@+id/txCount"
+                    style="@style/Chip"
+                    android:clickable="false"
+                    android:text="0"
+                    android:textSize="13sp" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/filterNote"
+                style="@style/PaneSub"
+                android:text="Newest first. Search from the top bar." />
+
+            <LinearLayout style="@style/Glass">
+                <LinearLayout
+                    android:id="@+id/txList"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical">
+
+                    <TextView
+                        style="@style/Empty"
+                        android:text="Transactions appear here after the first sync." />
+                </LinearLayout>
+            </LinearLayout>
+        </LinearLayout>
+    </ScrollView>
+
+    <!-- ===== Insights ===== -->
+    <ScrollView
+        android:id="@+id/paneInsights"
+        style="@style/Pane"
+        android:visibility="gone">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <LinearLayout style="@style/PaneHead">
+                <TextView
+                    style="@style/PaneTitle"
+                    android:text="Insights" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/insightSub"
+                style="@style/PaneSub"
+                android:text="Built from your synced transactions." />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:paddingStart="7dp"
+                android:paddingEnd="7dp">
+
+                <LinearLayout
+                    style="@style/Glass"
+                    android:layout_width="0dp"
+                    android:layout_marginStart="7dp"
+                    android:layout_marginEnd="7dp"
+                    android:layout_weight="1">
+
+                    <TextView
+                        style="@style/Empty"
+                        android:paddingTop="0dp"
+                        android:text="Money in" />
+
+                    <TextView
+                        android:id="@+id/moneyIn"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="sans-serif-medium"
+                        android:text="—"
+                        android:textColor="@color/good"
+                        android:textSize="22sp" />
+                </LinearLayout>
+
+                <LinearLayout
+                    style="@style/Glass"
+                    android:layout_width="0dp"
+                    android:layout_marginStart="7dp"
+                    android:layout_marginEnd="7dp"
+                    android:layout_weight="1">
+
+                    <TextView
+                        style="@style/Empty"
+                        android:paddingTop="0dp"
+                        android:text="Money out" />
+
+                    <TextView
+                        android:id="@+id/moneyOut"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="sans-serif-medium"
+                        android:text="—"
+                        android:textColor="@color/fg"
+                        android:textSize="22sp" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <LinearLayout style="@style/Glass">
+                <LinearLayout style="@style/CardHead">
+                    <TextView
+                        style="@style/CardTitle"
+                        android:text="Where it went" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/spend"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical">
+
+                    <TextView
+                        style="@style/Empty"
+                        android:text="Spending shows here after the first sync." />
+                </LinearLayout>
+            </LinearLayout>
+
+            <LinearLayout style="@style/Glass">
+                <LinearLayout style="@style/CardHead">
+                    <TextView
+                        style="@style/CardTitle"
+                        android:text="Top merchants" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/merchants"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical" />
+            </LinearLayout>
+        </LinearLayout>
+    </ScrollView>
+
+    <!-- ===== Advanced: everything technical ===== -->
+    <ScrollView
+        android:id="@+id/paneAdvanced"
+        style="@style/Pane"
+        android:visibility="gone">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <LinearLayout style="@style/PaneHead">
+                <TextView
+                    style="@style/PaneTitle"
+                    android:text="Advanced" />
+            </LinearLayout>
+
+            <TextView
+                style="@style/PaneSub"
+                android:text="Integration details, sandbox tools and logs." />
+
+            <LinearLayout style="@style/Glass">
+                <LinearLayout style="@style/CardHead">
+                    <TextView
+                        style="@style/CardTitle"
+                        android:text="Connection" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/info"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical" />
+            </LinearLayout>
+
+            <LinearLayout style="@style/Glass">
+                <LinearLayout style="@style/CardHead">
+                    <TextView
+                        style="@style/CardTitle"
+                        android:text="Logs" />
+                </LinearLayout>
+
+                <TextView
+                    style="@style/Empty"
+                    android:layout_width="match_parent"
+                    android:lineSpacingMultiplier="1.15"
+                    android:text="Every Link event and API call from this phone, with request_ids, zipped and handed to the share sheet." />
+
+                <TextView
+                    android:id="@+id/exportLogs"
+                    android:layout_width="match_parent"
+                    android:layout_height="50dp"
+                    android:layout_marginTop="12dp"
+                    android:background="@drawable/btn_white"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:fontFamily="sans-serif-medium"
+                    android:gravity="center"
+                    android:text="↓  Export logs (.zip)"
+                    android:textColor="@color/navy"
+                    android:textSize="16sp" />
+            </LinearLayout>
+
+            <LinearLayout style="@style/Glass">
+                <LinearLayout style="@style/CardHead">
+                    <TextView
+                        style="@style/CardTitle"
+                        android:text="Sandbox tools" />
+                </LinearLayout>
+
+                <TextView
+                    style="@style/Empty"
+                    android:layout_width="match_parent"
+                    android:lineSpacingMultiplier="1.15"
+                    android:text="Expire login forces ITEM_LOGIN_REQUIRED, the error a real bank gives when consent lapses. Reconnect repairs it with Link update mode." />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:id="@+id/expire"
+                        style="@style/Chip"
+                        android:layout_width="0dp"
+                        android:layout_height="46dp"
+                        android:layout_weight="1"
+                        android:gravity="center"
+                        android:text="Expire login" />
+
+                    <TextView
+                        android:id="@+id/reconnectAdv"
+                        style="@style/Chip"
+                        android:layout_width="0dp"
+                        android:layout_height="46dp"
+                        android:layout_marginStart="10dp"
+                        android:layout_weight="1"
+                        android:gravity="center"
+                        android:text="Reconnect" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <LinearLayout style="@style/Glass">
+                <LinearLayout style="@style/CardHead">
+                    <TextView
+                        style="@style/CardTitle"
+                        android:text="Link events" />
+
+                    <TextView
+                        android:id="@+id/eventCount"
+                        style="@style/Chip"
+                        android:clickable="false"
+                        android:text="0"
+                        android:textSize="13sp" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/events"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical">
+
+                    <TextView
+                        style="@style/Empty"
+                        android:text="No events yet." />
+                </LinearLayout>
+            </LinearLayout>
+        </LinearLayout>
+    </ScrollView>
+
+    <!-- ===== top bar: avatar (profile), search, refresh, add bank ===== -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="88dp"
+        android:background="@drawable/top_fade"
+        android:gravity="top|center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="14dp"
+        android:paddingTop="12dp"
+        android:paddingEnd="14dp">
+
+        <TextView
+            android:id="@+id/avatar"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="@drawable/avatar"
+            android:clickable="true"
+            android:contentDescription="Profile"
+            android:focusable="true"
+            android:fontFamily="sans-serif-medium"
+            android:gravity="center"
+            android:text="RF"
+            android:textColor="@color/navy"
+            android:textSize="16sp" />
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="48dp"
+            android:layout_marginStart="10dp"
+            android:layout_weight="1"
+            android:background="@drawable/search_bg"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="14dp"
+            android:paddingEnd="10dp">
+
+            <ImageView
+                android:layout_width="22dp"
+                android:layout_height="22dp"
+                android:src="@drawable/ic_search"
+                android:tint="#FFFFFF" />
+
+            <EditText
+                android:id="@+id/search"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_marginStart="8dp"
+                android:layout_weight="1"
+                android:background="@null"
+                android:hint="Search"
+                android:imeOptions="actionSearch"
+                android:inputType="text"
+                android:singleLine="true"
+                android:textColor="#FFFFFF"
+                android:textSize="16sp" />
+        </LinearLayout>
+
+        <ImageView
+            android:id="@+id/refreshBtn"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:layout_marginStart="10dp"
+            android:background="@drawable/round_glass"
+            android:clickable="true"
+            android:contentDescription="Refresh"
+            android:focusable="true"
+            android:padding="12dp"
+            android:src="@drawable/ic_refresh"
+            android:tint="#FFFFFF" />
+
+        <ImageView
+            android:id="@+id/addTop"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:layout_marginStart="8dp"
+            android:background="@drawable/round_glass"
+            android:clickable="true"
+            android:contentDescription="Add a bank"
+            android:focusable="true"
+            android:padding="12dp"
+            android:src="@drawable/ic_add"
+            android:tint="#FFFFFF" />
+    </LinearLayout>
+
+    <!-- ===== floating bottom bar, drag sideways for more ===== -->
+    <HorizontalScrollView
+        android:id="@+id/navScroll"
+        android:layout_width="match_parent"
+        android:layout_height="76dp"
+        android:layout_gravity="bottom"
+        android:layout_marginStart="14dp"
+        android:layout_marginEnd="14dp"
+        android:layout_marginBottom="14dp"
+        android:background="@drawable/nav_bar"
+        android:elevation="8dp"
+        android:overScrollMode="never"
+        android:scrollbars="none">
+
+        <LinearLayout
+            android:id="@+id/nav"
+            android:layout_width="wrap_content"
+            android:layout_height="match_parent"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="6dp"
+            android:paddingEnd="6dp" />
+    </HorizontalScrollView>
+
+    <!-- ===== profile, opened from the avatar ===== -->
+    <ScrollView
+        android:id="@+id/profile"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@drawable/screen"
+        android:clickable="true"
+        android:elevation="12dp"
+        android:focusable="true"
+        android:overScrollMode="never"
+        android:scrollbars="none"
+        android:visibility="gone">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_horizontal"
+            android:orientation="vertical"
+            android:paddingBottom="30dp">
+
+            <FrameLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:paddingStart="14dp"
+                android:paddingTop="12dp"
+                android:paddingEnd="14dp">
+
+                <ImageView
+                    android:id="@+id/profileClose"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:background="@drawable/round_glass"
+                    android:clickable="true"
+                    android:contentDescription="Close profile"
+                    android:focusable="true"
+                    android:padding="13dp"
+                    android:src="@drawable/ic_close"
+                    android:tint="#FFFFFF" />
+
+                <TextView
+                    android:id="@+id/profileExport"
+                    android:layout_width="wrap_content"
+                    android:layout_height="46dp"
+                    android:layout_gravity="end"
+                    android:background="@drawable/btn_white"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:fontFamily="sans-serif-medium"
+                    android:gravity="center"
+                    android:paddingStart="18dp"
+                    android:paddingEnd="18dp"
+                    android:text="↓  Export logs"
+                    android:textColor="@color/navy"
+                    android:textSize="15sp" />
+            </FrameLayout>
+
+            <TextView
+                android:id="@+id/profileAvatar"
+                android:layout_width="116dp"
+                android:layout_height="116dp"
+                android:layout_marginTop="16dp"
+                android:background="@drawable/avatar_big"
+                android:fontFamily="sans-serif-medium"
+                android:gravity="center"
+                android:text="RF"
+                android:textColor="@color/navy"
+                android:textSize="40sp" />
+
+            <TextView
+                android:id="@+id/profileName"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="18dp"
+                android:fontFamily="sans-serif-medium"
+                android:letterSpacing="-0.02"
+                android:text="Rizvi Finance"
+                android:textColor="@color/fg"
+                android:textSize="32sp" />
+
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/profileBank"
+                    style="@style/Chip"
+                    android:clickable="false"
+                    android:text="No bank linked" />
+
+                <TextView
+                    android:id="@+id/profileStatus"
+                    style="@style/Chip"
+                    android:layout_marginStart="8dp"
+                    android:clickable="false"
+                    android:text="Sandbox" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/profileBankCard"
+                style="@style/Glass"
+                android:layout_marginTop="24dp"
+                android:background="@drawable/glass"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:id="@+id/profileBankTitle"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="sans-serif-medium"
+                        android:text="Linked through Plaid"
+                        android:textColor="@color/fg"
+                        android:textSize="20sp" />
+
+                    <TextView
+                        android:id="@+id/profileBankSub"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:text="View accounts"
+                        android:textColor="@color/fg_dim"
+                        android:textSize="15sp" />
+                </LinearLayout>
+
+                <ImageView
+                    android:layout_width="46dp"
+                    android:layout_height="46dp"
+                    android:background="@drawable/round_glass"
+                    android:padding="12dp"
+                    android:src="@drawable/ic_chevron"
+                    android:tint="#FFFFFF" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/profileMenu"
+                style="@style/Glass"
+                android:paddingTop="8dp"
+                android:paddingBottom="8dp" />
+        </LinearLayout>
+    </ScrollView>
+    <!-- ===== sign in: email + password, or fingerprint ===== -->
+    <LinearLayout
+        android:id="@+id/lock"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:clickable="true"
+        android:elevation="20dp"
+        android:focusable="true"
+        android:gravity="center_horizontal"
+        android:orientation="vertical"
+        android:paddingStart="28dp"
+        android:paddingTop="20dp"
+        android:paddingEnd="28dp"
+        android:paddingBottom="28dp">
+
+        <View
+            android:layout_width="1dp"
+            android:layout_height="0dp"
+            android:layout_weight="0.7" />
+
+        <TextView
+            android:id="@+id/lockTitle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:fontFamily="sans-serif-medium"
+            android:letterSpacing="-0.03"
+            android:text="Welcome back"
+            android:textColor="@color/fg"
+            android:textSize="36sp" />
+
+        <TextView
+            android:id="@+id/lockSub"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:gravity="center"
+            android:lineSpacingMultiplier="1.15"
+            android:text="Sign in to Rizvi Finance"
+            android:textColor="@color/fg_dim"
+            android:textSize="16sp" />
+
+        <EditText
+            android:id="@+id/email"
+            android:layout_width="match_parent"
+            android:layout_height="56dp"
+            android:layout_marginTop="34dp"
+            android:autofillHints="username"
+            android:background="@drawable/search_bg"
+            android:hint="Username"
+            android:inputType="text"
+            android:paddingStart="22dp"
+            android:paddingEnd="22dp"
+            android:singleLine="true"
+            android:textColor="#FFFFFF"
+            android:textSize="16sp" />
+
+        <EditText
+            android:id="@+id/password"
+            android:layout_width="match_parent"
+            android:layout_height="56dp"
+            android:layout_marginTop="12dp"
+            android:autofillHints="password"
+            android:background="@drawable/search_bg"
+            android:hint="Password"
+            android:imeOptions="actionDone"
+            android:inputType="textPassword"
+            android:paddingStart="22dp"
+            android:paddingEnd="22dp"
+            android:singleLine="true"
+            android:textColor="#FFFFFF"
+            android:textSize="20sp" />
+
+        <TextView
+            android:id="@+id/lockError"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:gravity="center"
+            android:textColor="@color/bad_fg"
+            android:textSize="14sp"
+            android:visibility="gone" />
+
+        <TextView
+            android:id="@+id/signIn"
+            android:layout_width="match_parent"
+            android:layout_height="54dp"
+            android:layout_marginTop="20dp"
+            android:background="@drawable/btn_white"
+            android:clickable="true"
+            android:focusable="true"
+            android:fontFamily="sans-serif-medium"
+            android:gravity="center"
+            android:text="Sign in"
+            android:textColor="@color/navy"
+            android:textSize="16sp" />
+
+        <TextView
+            android:id="@+id/useFingerprint"
+            android:layout_width="match_parent"
+            android:layout_height="54dp"
+            android:layout_marginTop="12dp"
+            android:background="@drawable/chip_glass"
+            android:clickable="true"
+            android:drawableStart="@drawable/ic_fingerprint"
+            android:drawablePadding="10dp"
+            android:drawableTint="#FFFFFF"
+            android:focusable="true"
+            android:fontFamily="sans-serif-medium"
+            android:gravity="center"
+            android:paddingStart="90dp"
+            android:paddingEnd="90dp"
+            android:text="Use fingerprint"
+            android:textColor="@color/fg"
+            android:textSize="16sp" />
+
+        <TextView
+            android:id="@+id/usePin"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:background="?android:attr/selectableItemBackground"
+            android:fontFamily="sans-serif-medium"
+            android:padding="10dp"
+            android:text="Use username and password"
+            android:textColor="@color/fg"
+            android:textSize="15sp" />
+
+        <View
+            android:layout_width="1dp"
+            android:layout_height="0dp"
+            android:layout_weight="1" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:fontFamily="monospace"
+            android:padding="8dp"
+            android:text="Sandbox  ·  PIN 1234  ·  user_good / pass_good"
+            android:textColor="@color/fg_dim"
+            android:textSize="13sp" />
+    </LinearLayout>
+</FrameLayout>

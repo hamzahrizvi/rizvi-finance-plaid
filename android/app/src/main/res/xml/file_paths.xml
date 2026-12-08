@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Exported log zips live in cache/logs and are handed to the share sheet from there. -->
+<paths>
+    <cache-path name="logs" path="logs/" />
+</paths>

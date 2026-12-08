@@ -1,0 +1,6 @@
+.env.txt
+*.postman_environment.json
+.part_a.json
+part_a_raw.json
+__pycache__/
+quickstart/

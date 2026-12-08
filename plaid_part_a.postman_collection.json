@@ -1,0 +1,449 @@
+{
+ "info": {
+  "name": "Plaid UK Sandbox - Part A automated",
+  "description": "Runs the take-home Part A calls on Monzo and prints each result with its request_id as test lines. Needs an environment with client_id, secret and env_url (https://sandbox.plaid.com). If A1's hosted link was completed in a browser, A2a uses that session; otherwise A2b makes a Monzo Item in Sandbox so the whole run needs no clicks. access_token is held in collection variables and never printed.",
+  "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+ },
+ "event": [
+  {
+   "listen": "test",
+   "script": {
+    "type": "text/javascript",
+    "exec": [
+     "const r = pm.response.json();",
+     "pm.test(`HTTP ${pm.response.code}, request_id ${r.request_id || '-'}${r.error_code ? ', ' + r.error_code : ''}`,",
+     "  () => pm.expect(pm.response.code).to.eql(200));"
+    ]
+   }
+  }
+ ],
+ "item": [
+  {
+   "name": "A1 Create Link token (hosted link)",
+   "request": {
+    "method": "POST",
+    "header": [
+     {
+      "key": "Content-Type",
+      "value": "application/json"
+     }
+    ],
+    "body": {
+     "mode": "raw",
+     "raw": "{\n  \"client_id\": \"{{client_id}}\",\n  \"secret\": \"{{secret}}\",\n  \"client_name\": \"Rizvi Finance\",\n  \"country_codes\": [\n    \"GB\"\n  ],\n  \"language\": \"en\",\n  \"user\": {\n    \"client_user_id\": \"postman-user\"\n  },\n  \"products\": [\n    \"auth\",\n    \"identity\",\n    \"transactions\"\n  ],\n  \"hosted_link\": {}\n}"
+    },
+    "url": {
+     "raw": "{{env_url}}/link/token/create",
+     "host": [
+      "{{env_url}}"
+     ],
+     "path": [
+      "link",
+      "token",
+      "create"
+     ]
+    }
+   },
+   "event": [
+    {
+     "listen": "test",
+     "script": {
+      "type": "text/javascript",
+      "exec": [
+       "const r = pm.response.json(); const say = m => pm.test('   ' + m, () => {}); pm.collectionVariables.set('link_token', r.link_token);",
+       "say('hosted_link_url ' + r.hosted_link_url);",
+       "say('To use your own Link session (Postman app): open that URL, pick Monzo, then run again with A1 unticked');"
+      ]
+     }
+    },
+    {
+     "listen": "prerequest",
+     "script": {
+      "type": "text/javascript",
+      "exec": [
+       "['public_token','access_token','cursor','total','sync_retry'].forEach(k => pm.collectionVariables.unset(k));"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "A2a Get Link token (finds the public_token)",
+   "request": {
+    "method": "POST",
+    "header": [
+     {
+      "key": "Content-Type",
+      "value": "application/json"
+     }
+    ],
+    "body": {
+     "mode": "raw",
+     "raw": "{\n  \"client_id\": \"{{client_id}}\",\n  \"secret\": \"{{secret}}\",\n  \"link_token\": \"{{link_token}}\"\n}"
+    },
+    "url": {
+     "raw": "{{env_url}}/link/token/get",
+     "host": [
+      "{{env_url}}"
+     ],
+     "path": [
+      "link",
+      "token",
+      "get"
+     ]
+    }
+   },
+   "event": [
+    {
+     "listen": "test",
+     "script": {
+      "type": "text/javascript",
+      "exec": [
+       "const r = pm.response.json(); const say = m => pm.test('   ' + m, () => {}); const done = (r.link_sessions || []).flatMap(s => (s.results && s.results.item_add_results) || []);",
+       "if (done.length) {",
+       "  pm.collectionVariables.set('public_token', done[0].public_token);",
+       "  say('Link session finished at ' + (done[0].institution || {}).name + ', public_token found');",
+       "  pm.execution.setNextRequest('A2c Exchange public_token');",
+       "} else say('No finished Link session on this token, so the run makes a Monzo sandbox Item instead');"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "A2b Sandbox public_token for Monzo (no browser)",
+   "request": {
+    "method": "POST",
+    "header": [
+     {
+      "key": "Content-Type",
+      "value": "application/json"
+     }
+    ],
+    "body": {
+     "mode": "raw",
+     "raw": "{\n  \"client_id\": \"{{client_id}}\",\n  \"secret\": \"{{secret}}\",\n  \"institution_id\": \"ins_117243\",\n  \"initial_products\": [\n    \"auth\",\n    \"identity\",\n    \"transactions\"\n  ]\n}"
+    },
+    "url": {
+     "raw": "{{env_url}}/sandbox/public_token/create",
+     "host": [
+      "{{env_url}}"
+     ],
+     "path": [
+      "sandbox",
+      "public_token",
+      "create"
+     ]
+    }
+   },
+   "event": [
+    {
+     "listen": "test",
+     "script": {
+      "type": "text/javascript",
+      "exec": [
+       "const r = pm.response.json(); const say = m => pm.test('   ' + m, () => {}); pm.collectionVariables.set('public_token', r.public_token);",
+       "say('Monzo (UK) ins_117243 linked in Sandbox');"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "A2c Exchange public_token",
+   "request": {
+    "method": "POST",
+    "header": [
+     {
+      "key": "Content-Type",
+      "value": "application/json"
+     }
+    ],
+    "body": {
+     "mode": "raw",
+     "raw": "{\n  \"client_id\": \"{{client_id}}\",\n  \"secret\": \"{{secret}}\",\n  \"public_token\": \"{{public_token}}\"\n}"
+    },
+    "url": {
+     "raw": "{{env_url}}/item/public_token/exchange",
+     "host": [
+      "{{env_url}}"
+     ],
+     "path": [
+      "item",
+      "public_token",
+      "exchange"
+     ]
+    }
+   },
+   "event": [
+    {
+     "listen": "test",
+     "script": {
+      "type": "text/javascript",
+      "exec": [
+       "const r = pm.response.json(); const say = m => pm.test('   ' + m, () => {}); pm.collectionVariables.set('access_token', r.access_token);  // kept in the run, never printed",
+       "say('item_id ' + r.item_id);"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "A3 Auth (account numbers)",
+   "request": {
+    "method": "POST",
+    "header": [
+     {
+      "key": "Content-Type",
+      "value": "application/json"
+     }
+    ],
+    "body": {
+     "mode": "raw",
+     "raw": "{\n  \"client_id\": \"{{client_id}}\",\n  \"secret\": \"{{secret}}\",\n  \"access_token\": \"{{access_token}}\"\n}"
+    },
+    "url": {
+     "raw": "{{env_url}}/auth/get",
+     "host": [
+      "{{env_url}}"
+     ],
+     "path": [
+      "auth",
+      "get"
+     ]
+    }
+   },
+   "event": [
+    {
+     "listen": "test",
+     "script": {
+      "type": "text/javascript",
+      "exec": [
+       "const r = pm.response.json(); const say = m => pm.test('   ' + m, () => {}); const cur = (r.accounts || []).find(a => a.name === 'Plaid Current Account') || {};",
+       "say('Plaid Current Account subtype: ' + cur.subtype);",
+       "Object.entries(r.numbers || {}).forEach(([fmt, rows]) => {",
+       "  const row = rows.find(n => n.account_id === cur.account_id);",
+       "  if (!row) return say(fmt + ': empty');",
+       "  const { account_id, ...shown } = row; say(fmt + ': ' + JSON.stringify(shown));",
+       "});"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "A4 Identity (account holder)",
+   "request": {
+    "method": "POST",
+    "header": [
+     {
+      "key": "Content-Type",
+      "value": "application/json"
+     }
+    ],
+    "body": {
+     "mode": "raw",
+     "raw": "{\n  \"client_id\": \"{{client_id}}\",\n  \"secret\": \"{{secret}}\",\n  \"access_token\": \"{{access_token}}\"\n}"
+    },
+    "url": {
+     "raw": "{{env_url}}/identity/get",
+     "host": [
+      "{{env_url}}"
+     ],
+     "path": [
+      "identity",
+      "get"
+     ]
+    }
+   },
+   "event": [
+    {
+     "listen": "test",
+     "script": {
+      "type": "text/javascript",
+      "exec": [
+       "const r = pm.response.json(); const say = m => pm.test('   ' + m, () => {}); const cur = (r.accounts || []).find(a => a.name === 'Plaid Current Account') || {};",
+       "(cur.owners || []).forEach(o => say('Holder: ' + o.names.join(', ')));"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "A5 Balance (live)",
+   "request": {
+    "method": "POST",
+    "header": [
+     {
+      "key": "Content-Type",
+      "value": "application/json"
+     }
+    ],
+    "body": {
+     "mode": "raw",
+     "raw": "{\n  \"client_id\": \"{{client_id}}\",\n  \"secret\": \"{{secret}}\",\n  \"access_token\": \"{{access_token}}\"\n}"
+    },
+    "url": {
+     "raw": "{{env_url}}/accounts/balance/get",
+     "host": [
+      "{{env_url}}"
+     ],
+     "path": [
+      "accounts",
+      "balance",
+      "get"
+     ]
+    }
+   },
+   "event": [
+    {
+     "listen": "test",
+     "script": {
+      "type": "text/javascript",
+      "exec": [
+       "const r = pm.response.json(); const say = m => pm.test('   ' + m, () => {}); const cur = (r.accounts || []).find(a => a.name === 'Plaid Current Account') || {};",
+       "const b = cur.balances || {};",
+       "say('Plaid Current Account: current ' + b.current + ', available ' + b.available + ' ' + b.iso_currency_code);"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "A6 Transactions sync (no cursor)",
+   "request": {
+    "method": "POST",
+    "header": [
+     {
+      "key": "Content-Type",
+      "value": "application/json"
+     }
+    ],
+    "body": {
+     "mode": "raw",
+     "raw": "{\n  \"client_id\": \"{{client_id}}\",\n  \"secret\": \"{{secret}}\",\n  \"access_token\": \"{{access_token}}\"\n}"
+    },
+    "url": {
+     "raw": "{{env_url}}/transactions/sync",
+     "host": [
+      "{{env_url}}"
+     ],
+     "path": [
+      "transactions",
+      "sync"
+     ]
+    }
+   },
+   "event": [
+    {
+     "listen": "test",
+     "script": {
+      "type": "text/javascript",
+      "exec": [
+       "const r = pm.response.json(); const say = m => pm.test('   ' + m, () => {}); const n = Number(pm.collectionVariables.get('sync_retry') || 0);",
+       "if (!r.added.length && !r.has_more && n < 6) {",
+       "  pm.collectionVariables.set('sync_retry', n + 1);",
+       "  say('Empty first pull, Plaid is still preparing the data. Retry ' + (n + 1) + ' in 3s');",
+       "  pm.execution.setNextRequest(pm.info.requestName);",
+       "} else {",
+       "  say('added ' + r.added.length + ', modified ' + r.modified.length + ', removed ' + r.removed.length + ', has_more ' + r.has_more);",
+       "  say('next_cursor returned: ' + Boolean(r.next_cursor) + ' (save it, call again with it while has_more is true)');",
+       "  pm.collectionVariables.set('cursor', r.next_cursor);",
+       "  pm.collectionVariables.set('total', r.added.length);",
+       "  if (!r.has_more) pm.execution.setNextRequest('Z Remove Item (clean up)');",
+       "}"
+      ]
+     }
+    },
+    {
+     "listen": "prerequest",
+     "script": {
+      "type": "text/javascript",
+      "exec": [
+       "const n = Number(pm.collectionVariables.get('sync_retry') || 0);",
+       "if (n > 0) setTimeout(() => {}, 3000);  // give Plaid time to prepare the first pull"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "A6b Transactions sync (next pages)",
+   "request": {
+    "method": "POST",
+    "header": [
+     {
+      "key": "Content-Type",
+      "value": "application/json"
+     }
+    ],
+    "body": {
+     "mode": "raw",
+     "raw": "{\n  \"client_id\": \"{{client_id}}\",\n  \"secret\": \"{{secret}}\",\n  \"access_token\": \"{{access_token}}\",\n  \"cursor\": \"{{cursor}}\"\n}"
+    },
+    "url": {
+     "raw": "{{env_url}}/transactions/sync",
+     "host": [
+      "{{env_url}}"
+     ],
+     "path": [
+      "transactions",
+      "sync"
+     ]
+    }
+   },
+   "event": [
+    {
+     "listen": "test",
+     "script": {
+      "type": "text/javascript",
+      "exec": [
+       "const r = pm.response.json(); const say = m => pm.test('   ' + m, () => {}); const total = Number(pm.collectionVariables.get('total')) + r.added.length;",
+       "pm.collectionVariables.set('total', total);",
+       "pm.collectionVariables.set('cursor', r.next_cursor);",
+       "say('page: added ' + r.added.length + ', has_more ' + r.has_more + ', running total ' + total);",
+       "if (r.has_more) pm.execution.setNextRequest(pm.info.requestName);"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "Z Remove Item (clean up)",
+   "request": {
+    "method": "POST",
+    "header": [
+     {
+      "key": "Content-Type",
+      "value": "application/json"
+     }
+    ],
+    "body": {
+     "mode": "raw",
+     "raw": "{\n  \"client_id\": \"{{client_id}}\",\n  \"secret\": \"{{secret}}\",\n  \"access_token\": \"{{access_token}}\"\n}"
+    },
+    "url": {
+     "raw": "{{env_url}}/item/remove",
+     "host": [
+      "{{env_url}}"
+     ],
+     "path": [
+      "item",
+      "remove"
+     ]
+    }
+   },
+   "event": [
+    {
+     "listen": "test",
+     "script": {
+      "type": "text/javascript",
+      "exec": [
+       "const r = pm.response.json(); const say = m => pm.test('   ' + m, () => {}); say('Item removed, its access_token no longer works');"
+      ]
+     }
+    }
+   ]
+  }
+ ]
+}

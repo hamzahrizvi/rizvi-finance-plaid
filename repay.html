@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rizvi Finance · Repay by bank</title>
+<script src="https://cdn.plaid.com/link/v2/stable/link-initialize.js"></script>
+<style>
+  :root { --navy:#00172e; --aqua:#5ee6ff; --dim:#a9c6ea; --good:#7cf0b4; --bad:#ff9aa8; --amber:#ffd27a;
+          --glass:rgba(11,26,74,.35); --stroke:rgba(255,255,255,.14); --mono:Consolas, "SF Mono", monospace; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.5 Inter, "Segoe UI", Arial, sans-serif; color:#fff;
+         background:linear-gradient(180deg,#00172e 0%,#0b2a5c 52%,#2b2b82 100%) fixed; }
+  main { max-width:1100px; margin:0 auto; padding:28px 20px 60px; }
+  header { display:flex; justify-content:space-between; align-items:baseline; gap:12px; flex-wrap:wrap; }
+  h1 { font-size:26px; margin:0; } h2 { font-size:17px; margin:0 0 10px; }
+  a { color:var(--aqua); }
+  .sub { color:var(--dim); margin:4px 0 22px; }
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+  @media (max-width:860px) { .grid { grid-template-columns:1fr; } }
+  .card { background:var(--glass); border:1px solid var(--stroke); border-radius:14px; padding:18px; }
+  .step { font-size:12px; letter-spacing:.08em; text-transform:uppercase; color:var(--aqua); margin-bottom:4px; }
+  label { display:block; font-size:13px; color:var(--dim); margin:8px 0 3px; }
+  input, select { width:100%; padding:9px 10px; border-radius:8px; border:1px solid var(--stroke); background:rgba(0,0,0,.25); color:#fff; font:inherit; }
+  .row { display:flex; gap:10px; } .row > * { flex:1; }
+  button { font:inherit; cursor:pointer; border:0; border-radius:10px; padding:10px 14px; margin-top:12px; background:var(--aqua); color:var(--navy); font-weight:600; }
+  button.ghost { background:transparent; color:#fff; border:1px solid var(--stroke); font-weight:500; padding:7px 10px; margin:6px 6px 0 0; font-size:13px; }
+  button:disabled { opacity:.4; cursor:default; }
+  .pill { display:inline-block; padding:2px 9px; border-radius:20px; font-size:12px; font-weight:600; background:rgba(255,255,255,.12); }
+  .pill.ok { background:rgba(124,240,180,.18); color:var(--good); }
+  .pill.bad { background:rgba(255,154,168,.18); color:var(--bad); }
+  .pill.wait { background:rgba(255,210,122,.18); color:var(--amber); }
+  .kv { font-size:13px; color:var(--dim); margin:6px 0; } .kv b { color:#fff; font-weight:500; }
+  .mono { font-family:var(--mono); font-size:12px; word-break:break-all; }
+  table { width:100%; border-collapse:collapse; font-size:13px; margin-top:8px; }
+  th, td { text-align:left; padding:7px 6px; border-bottom:1px solid var(--stroke); vertical-align:top; }
+  th { color:var(--dim); font-weight:500; font-size:12px; }
+  .note { font-size:12.5px; color:var(--dim); margin-top:10px; }
+  .msg { min-height:20px; font-size:13px; margin-top:8px; }
+  #log { max-height:340px; overflow:auto; }
+  details summary { cursor:pointer; color:var(--aqua); font-size:12px; }
+  pre { white-space:pre-wrap; word-break:break-word; font-family:var(--mono); font-size:11.5px; background:rgba(0,0,0,.3); padding:8px; border-radius:8px; margin:6px 0 0; }
+  h2 .pill { vertical-align:middle; margin-left:6px; }
+  .limits { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin:12px 0 4px; }
+  .limits div { background:rgba(0,0,0,.22); border-radius:10px; padding:10px 12px; }
+  .limits span { display:block; font-size:12px; color:var(--dim); } .limits b { font-size:18px; }
+  details { margin-top:14px; } details > summary { font-size:13px; }
+  ol.note { padding-left:18px; line-height:1.7; }
+  td.next { color:var(--dim); font-size:12.5px; }
+  select option { color:#000; }
+  nav.top { position:sticky; top:0; z-index:5; display:flex; gap:4px; align-items:center; overflow-x:auto; padding:10px 20px;
+            background:rgba(0,23,46,.85); backdrop-filter:blur(10px); border-bottom:1px solid var(--stroke); }
+  nav.top a { color:var(--dim); text-decoration:none; padding:7px 13px; border-radius:20px; white-space:nowrap; font-size:14px; }
+  nav.top a:hover { color:#fff; background:rgba(255,255,255,.06); }
+  nav.top a.on { color:#fff; background:rgba(255,255,255,.14); }
+  nav.top a.brand { color:#fff; font-weight:700; margin-right:auto; padding-left:0; }
+  nav.top a.brand:hover { background:none; }
+  header { align-items:center; margin-bottom:18px; }
+  a.cta { background:var(--aqua); color:var(--navy); text-decoration:none; font-weight:600; padding:9px 14px; border-radius:10px; }
+  .card { position:relative; }
+  details.help { position:absolute; top:14px; right:14px; margin:0; z-index:3; }
+  details.help > summary { list-style:none; width:28px; height:28px; border-radius:50%; display:grid; place-items:center;
+                           border:1px solid var(--stroke); color:#fff; font-weight:700; font-size:14px; }
+  details.help > summary::-webkit-details-marker { display:none; }
+  details.help[open] > summary { background:var(--aqua); color:var(--navy); }
+  details.help .tip { position:absolute; right:0; top:36px; width:min(340px, 80vw); background:#0b2350; border:1px solid var(--stroke);
+                      border-radius:12px; padding:12px 14px; font-size:13px; line-height:1.5; color:var(--dim); box-shadow:0 10px 30px rgba(0,0,0,.4); }
+</style>
+</head>
+<body>
+<nav class="top" aria-label="Sections">
+  <a class="brand" href="/?pane=home">Rizvi Finance</a>
+  <a href="/?pane=home">Home</a>
+  <a href="/?pane=accounts">Accounts</a>
+  <a href="/?pane=activity">Activity</a>
+  <a href="/?pane=insights">Insights</a>
+  <a class="on" href="/repay" aria-current="page">Loans</a>
+</nav>
+<main>
+<header>
+  <div><h1>Loan repayments</h1><div class="sub">Approve once at the bank, then each repayment is collected automatically.</div></div>
+  <a class="cta" href="/?sheet=loan">+ Take a new loan</a>
+</header>
+
+<div class="grid">
+  <section class="card">
+    <details class="help"><summary aria-label="Help">?</summary><div class="tip">
+      Variable recurring payments (VRP). The borrower approves limits once at their bank, then Rizvi Finance collects each repayment within them, with no Direct Debit form.
+      <br><br>A consent can't be revived once cancelled: the borrower sets up again or goes back to Direct Debit.</div></details>
+    <div class="step">Step 1 · Borrower approves repayments</div>
+    <h2>Repayment consent <span id="consentStatus" class="pill">not set up</span></h2>
+    <div id="limits" class="limits" hidden>
+      <div><span>Per payment</span><b id="lPay">-</b></div>
+      <div><span>Per month</span><b id="lMonth">-</b></div>
+      <div><span>Until</span><b id="lUntil">-</b></div>
+    </div>
+    <div class="msg" id="setupMsg" role="status"></div>
+    <button class="ghost" id="refreshConsent" disabled>Check status</button>
+    <button class="ghost" id="revoke" disabled>Borrower cancels it</button>
+    <details id="setupBox">
+      <summary>Set up a new consent</summary>
+      <div class="row">
+        <div><label for="maxPay">Max per payment (£)</label><input id="maxPay" type="number" min="1" value="200"></div>
+        <div><label for="perMonth">Max per month (£)</label><input id="perMonth" type="number" min="1" value="200"></div>
+      </div>
+      <label for="until">Valid until (loan end)</label><input id="until" type="date" value="2027-12-31">
+      <button id="setup">Set up repayments with Plaid</button>
+      <ol class="note">
+        <li>Plaid shows the limits. Pick <b>Barclays</b>, then <b>Continue to login</b>.</li>
+        <li>In the bank window, scroll down, tick the account and approve.</li>
+        <li>The status turns green <b>AUTHORISED</b>.</li>
+      </ol>
+    </details>
+    <details><summary>consent_id and calls</summary>
+      <div class="kv"><b class="mono" id="consentId">-</b></div>
+      <p class="note">recipient/create (once) → user/create → payment_initiation/consent/create (COMMERCIAL) → link/token/create with payment_initiation.consent_id → Link → bank approves. A separate Link session from the bank connection on the main page.</p>
+    </details>
+  </section>
+
+  <section class="card">
+    <details class="help"><summary aria-label="Help">?</summary><div class="tip">
+      Pick the bank result to test before collecting. It's applied the moment the payment is created, because the test bank completes a payment within seconds and a completed payment can't change.
+      <br><br>Anything over the approved limit is refused by the bank whatever you pick.
+      <br><br>For many UK banks INITIATED is the final success status, so receipt is confirmed on the bank statement by end_to_end_id.</div></details>
+    <div class="step">Step 2 · Rizvi Finance collects</div>
+    <h2>Collect a repayment</h2>
+    <div class="row">
+      <div><label for="amount">Amount (£)</label><input id="amount" type="number" min="0.01" step="0.01" value="150"></div>
+      <div><label for="outcome">Bank result to test</label>
+        <select id="outcome">
+          <option value="">Paid</option>
+          <option value="INSUFFICIENT_FUNDS">Insufficient funds</option>
+          <option value="FAILED">Failed</option>
+          <option value="REJECTED">Refused by the bank</option>
+        </select></div>
+    </div>
+    <button id="pay" disabled>Collect repayment</button>
+    <div class="msg" id="payMsg" role="status"></div>
+    <table><thead><tr><th>Time</th><th>Amount</th><th>Result</th><th>Next step</th></tr></thead>
+      <tbody id="payments"><tr><td colspan="4" class="note">No repayments yet.</td></tr></tbody></table>
+  </section>
+</div>
+
+<section class="card" style="margin-top:16px">
+  <details class="help"><summary aria-label="Help">?</summary><div class="tip">
+    The client secret never reaches this page. Every call is made by the local server and logged with its request_id, which is what Plaid support asks for first.
+    <br><br>Webhooks need a public URL, so here the page asks Plaid for the latest status. In production Kestrel would act on CONSENT_STATUS_UPDATE and PAYMENT_STATUS_UPDATE.</div></details>
+  <h2>API calls</h2>
+  <div id="log"><div class="note">Nothing yet.</div></div>
+</section>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const el = (t, cls, txt) => { const e = document.createElement(t); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+const OK = ["AUTHORISED", "PAYMENT_STATUS_INITIATED", "PAYMENT_STATUS_EXECUTED", "PAYMENT_STATUS_SETTLED"];
+const BAD = ["REJECTED", "REVOKED", "EXPIRED", "PAYMENT_STATUS_FAILED", "PAYMENT_STATUS_INSUFFICIENT_FUNDS", "PAYMENT_STATUS_REJECTED", "PAYMENT_STATUS_BLOCKED", "PAYMENT_STATUS_CANCELLED"];
+const pill = (node, s) => { node.textContent = s || "-"; node.className = "pill " + (OK.includes(s) ? "ok" : BAD.includes(s) ? "bad" : "wait"); };
+let firstLog = true;
+
+async function api(name, body = {}) {
+  const res = await fetch("/api/" + name, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
+  const out = await res.json();
+  if (out.error) throw new Error(out.error);
+  log(out);
+  const r = out.response || {};
+  if (out.status >= 300) throw new Error((r.error_code || "Error") + ": " + (r.error_message || ""));
+  return r;
+}
+
+function log(out) {
+  if (firstLog) { $("log").textContent = ""; firstLog = false; }
+  const r = out.response || {};
+  const d = el("details");
+  const s = el("summary");
+  s.textContent = `${out.call}  ·  ${out.status}  ·  ${out.ms ?? "-"} ms  ·  request_id ${r.request_id || "-"}` + (r.error_code ? "  ·  " + r.error_code : "");
+  d.append(s, el("pre", null, "Sent:\n" + JSON.stringify(out.sent, null, 1) + "\n\nResponse:\n" + JSON.stringify(r, null, 1)));
+  $("log").prepend(d);
+}
+
+const gbp = v => v == null ? "-" : "£" + Number(v).toFixed(2);
+async function refreshConsent() {
+  const r = await api("vrp_consent");
+  pill($("consentStatus"), r.status);
+  const live = r.status === "AUTHORISED", c = r.constraints || {};
+  $("consentId").textContent = r.consent_id || "-";
+  $("lPay").textContent = gbp((c.max_payment_amount || {}).value);
+  $("lMonth").textContent = gbp((((c.periodic_amounts || [])[0] || {}).amount || {}).value);
+  $("lUntil").textContent = ((c.valid_date_time || {}).to || "-").slice(0, 10);
+  $("limits").hidden = !r.status;
+  $("setupBox").open = !live;
+  $("refreshConsent").disabled = false;
+  $("pay").disabled = !live;
+  $("revoke").disabled = !live;
+  return r;
+}
+
+$("setup").onclick = async () => {
+  $("setupMsg").textContent = "Creating consent…";
+  try {
+    const r = await api("vrp_start", {max_payment: $("maxPay").value, per_month: $("perMonth").value, until: $("until").value});
+    pill($("consentStatus"), r.consent_status);
+    $("setupMsg").textContent = "Opening Plaid: pick a bank and approve.";
+    Plaid.create({
+      token: r.link_token,
+      onSuccess: async () => { await refreshConsent(); $("setupMsg").textContent = "Approved at the bank. Repayments can now be collected."; },
+      onExit: (err) => { $("setupMsg").textContent = err ? "Plaid closed: " + (err.error_code || "error") : "Closed before approving."; refreshConsent().catch(() => {}); },
+    }).open();
+  } catch (e) { $("setupMsg").textContent = e.message; }
+};
+
+$("refreshConsent").onclick = () => refreshConsent().catch(e => $("setupMsg").textContent = e.message);
+$("revoke").onclick = async () => {
+  try { await api("vrp_revoke"); await refreshConsent(); $("setupMsg").textContent = "Consent cancelled. It can't be revived: the borrower sets up again or goes back to Direct Debit."; }
+  catch (e) { $("setupMsg").textContent = e.message; }
+};
+
+// Plaid status -> what the borrower sees, and what collections does about it.
+const RESULT = {
+  PAYMENT_STATUS_AUTHORISING: ["Processing", "Wait for the webhook"],
+  PAYMENT_STATUS_INITIATED: ["Paid", "Reconcile on statement"],
+  PAYMENT_STATUS_EXECUTED: ["Paid", "Reconcile on statement"],
+  PAYMENT_STATUS_SETTLED: ["Paid", "Reconcile on statement"],
+  PAYMENT_STATUS_INSUFFICIENT_FUNDS: ["Insufficient funds", "Retry on payday, contact borrower"],
+  PAYMENT_STATUS_FAILED: ["Failed", "Retry once, new idempotency key"],
+  PAYMENT_STATUS_REJECTED: ["Refused by the bank", "Check consent, Direct Debit fallback"],
+  PAYMENT_STATUS_BLOCKED: ["Blocked", "Raise with Plaid, quote request_id"],
+};
+
+function paymentRow(id, amount, overLimit) {
+  const empty = $("payments").querySelector("td[colspan]"); if (empty) empty.parentNode.remove();
+  const tr = el("tr"), st = el("span", "pill wait", "Processing"), next = el("td", "next", "");
+  const amt = el("td", null, gbp(amount)); amt.title = id;
+  const stCell = el("td"); stCell.append(st);
+  const chk = el("button", "ghost", "Refresh"); chk.onclick = () => check(); stCell.append(el("br"), chk);
+  tr.append(el("td", null, new Date().toLocaleTimeString("en-GB")), amt, stCell, next);
+  $("payments").prepend(tr);
+  async function check() {
+    try {
+      const r = await api("vrp_payment", {payment_id: id});
+      const [label, todo] = RESULT[r.status] || [r.status, ""];
+      pill(st, r.status); st.textContent = label;
+      next.textContent = overLimit && r.status === "PAYMENT_STATUS_REJECTED" ? "Over the limit, nothing taken" : todo;
+      return r.status;
+    } catch (e) { $("payMsg").textContent = e.message; }
+  }
+  return check;
+}
+
+// Came from "Take a loan": prefill the instalment and pick up the consent the server already holds.
+const qAmt = new URLSearchParams(location.search).get("amount");
+if (qAmt) $("amount").value = qAmt;
+refreshConsent().catch(() => { $("setupBox").open = true; });
+
+$("pay").onclick = async () => {
+  const amount = $("amount").value, outcome = $("outcome").value;
+  const max = parseFloat($("lPay").textContent.replace("£", ""));
+  $("pay").disabled = true; $("payMsg").textContent = "Collecting…";
+  try {
+    const r = await api("vrp_pay", {amount});
+    // the test bank completes a payment within seconds, so the chosen result has to be applied straight away
+    if (outcome && r.status === "PAYMENT_STATUS_AUTHORISING")
+      await api("vrp_simulate", {payment_id: r.payment_id, status: "PAYMENT_STATUS_" + outcome}).catch(e => $("payMsg").textContent = e.message);
+    const check = paymentRow(r.payment_id, amount, +amount > max);
+    let s = await check();
+    for (let i = 0; i < 4 && s === "PAYMENT_STATUS_AUTHORISING"; i++) { await new Promise(res => setTimeout(res, 1500)); s = await check(); }
+    $("payMsg").textContent = "";
+  } catch (e) { $("payMsg").textContent = e.message; }
+  $("pay").disabled = false;
+};
+</script>
+</body>
+</html>

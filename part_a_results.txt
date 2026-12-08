@@ -1,0 +1,81 @@
+
+===== run 2026-11-26 09:26:16 =====
+
+/link/token/create  ->  200   request_id: d6def2174049dce
+  hosted_link_url: https://secure.plaid.com/hl/ls0rqn9o052n609q29nr6nsqq39413s3q4
+
+/link/token/get  ->  200   request_id: 9ef91c0f32354f4
+  bank chosen: Revolut (UK) (ins_63)
+  accounts shared: ['Plaid Current Account', 'Plaid Saving', 'Plaid Business Current Account', 'Plaid Credit Card', 'Plaid Stocks and Shares ISA', 'Plaid SIPP', 'Plaid Mortgage', 'Plaid Business Credit Card']
+
+/item/public_token/exchange  ->  200   request_id: ae019b2dfd9f42c
+  item_id: VAqWyjWoawtaJqA1pXbgIjzMeQ9qZBu6D1V1z
+
+/auth/get  ->  200   request_id: aa55389a6191050
+  Plaid Current Account: subtype = checking
+  number format 'bacs': account = 80000000, sort_code = 040004
+  number format 'international': bic = MONZGB21XXX, iban = GB23MONZ04000480000000
+  formats returned empty: ['ach', 'eft']
+
+/identity/get  ->  200   request_id: 2d6f73a5c7ad860
+  Plaid Current Account holder name(s): ['Abbey Bickmarsh Caddington']
+
+/accounts/balance/get  ->  200   request_id: 820fa167ed2fe05
+  Plaid Current Account: current = 110, available = 100 (GBP)
+
+/transactions/sync  ->  200   request_id: b6852b763cc2672
+  attempt 1: added = 100, has_more = True, next_cursor returned = True
+
+===== run 2026-11-26 16:52:37 =====
+
+/link/token/create  ->  200   request_id: a6b0ea4631269f8
+  hosted_link_url: https://secure.plaid.com/hl/ls006s5249496398rsn0rr95qr508pq049
+
+/link/token/get  ->  200   request_id: 81ae746889354f0
+  bank chosen: Monzo (UK) (ins_117243)
+  accounts shared: ['Plaid Current Account', 'Plaid Saving', 'Plaid Business Current Account', 'Plaid Credit Card', 'Plaid Stocks and Shares ISA', 'Plaid SIPP', 'Plaid Mortgage', 'Plaid Business Credit Card']
+
+/item/public_token/exchange  ->  200   request_id: 1e6bdc31b57e86a
+  item_id: G5onrjA66rSkaaKyXEApf9aNKpJQmxIWjmQKJ
+
+/auth/get  ->  200   request_id: ccf5c4fccc22725
+  Plaid Current Account: subtype = checking
+  number format 'bacs': account = 80000000, sort_code = 040004
+  number format 'international': bic = MONZGB21XXX, iban = GB23MONZ04000480000000
+  formats returned empty: ['ach', 'eft']
+
+/identity/get  ->  200   request_id: c58e362a41681bc
+  Plaid Current Account holder name(s): ['Abbey Bickmarsh Caddington']
+
+/accounts/balance/get  ->  200   request_id: a1ec456fa2aeda4
+  Plaid Current Account: current = 110, available = 100 (GBP)
+
+/transactions/sync  ->  200   request_id: 1dcd2426e1328fd
+  attempt 1: added = 100, has_more = True, next_cursor returned = True
+
+===== run 2026-11-26 17:00:54 =====
+
+/link/token/create  ->  200   request_id: fe31d47312a3faf
+  hosted_link_url: https://secure.plaid.com/hl/lsqqo6836362qq962on75o1o373qp700o1
+
+/link/token/get  ->  200   request_id: e5fc88526d9522c
+  bank chosen: Monzo (UK) (ins_117243)
+  accounts shared: ['Plaid Current Account', 'Plaid Saving']
+
+/item/public_token/exchange  ->  200   request_id: 04d5ecd9fa23e53
+  item_id: Qrvl8xggzli4bmbPrwZRF1gQ5A87RofkA9JgB
+
+/auth/get  ->  200   request_id: cdfaacc80793523
+  Plaid Current Account: subtype = checking
+  number format 'bacs': account = 80000000, sort_code = 040004
+  number format 'international': bic = MONZGB21XXX, iban = GB23MONZ04000480000000
+  formats returned empty: ['ach', 'eft']
+
+/identity/get  ->  200   request_id: ff41a383203d859
+  Plaid Current Account holder name(s): ['Abbey Bickmarsh Caddington']
+
+/accounts/balance/get  ->  200   request_id: 0a8b13f483c55f9
+  Plaid Current Account: current = 110, available = 100 (GBP)
+
+/transactions/sync  ->  200   request_id: db4173bf708b2b8
+  attempt 1: added = 100, has_more = True, next_cursor returned = True

@@ -1,0 +1,1431 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#00172e">
+<title>Rizvi Finance</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<script src="https://cdn.plaid.com/link/v2/stable/link-initialize.js"></script>
+<style>
+  /* Same look as the Android app (navy to indigo, full-screen dot field, glass cards, white sheets).
+     Under 900px it behaves like the app; from 900px it's a desktop web app: sidebar, dashboard, tables. */
+  :root {
+    --navy:#00172e; --blue:#0a54c4; --aqua:#5ee6ff; --cyan:#ccf8ff;
+    --fg:#ffffff; --dim:#a9c6ea; --good:#7cf0b4; --bad:#ff9aa8; --warn:#c8102e;
+    --glass:rgba(11,26,74,.32); --stroke:rgba(255,255,255,.14); --soft:rgba(255,255,255,.17);
+    --ink:#111112; --ink-dim:#5c6670; --line:#e3e6ea; --field:#f2f4f7;
+    --ease:cubic-bezier(.2,.8,.2,1); --mono:"JetBrains Mono", Consolas, "SF Mono", monospace;
+    --side:248px;
+  }
+  * { box-sizing:border-box; }
+  [hidden] { display:none !important; }
+  html, body { margin:0; min-height:100%; }
+  body { font:15px/1.5 Inter, "Helvetica Neue", Helvetica, Arial, sans-serif; letter-spacing:-.006em; -webkit-font-smoothing:antialiased; color:var(--fg);
+         background:linear-gradient(180deg, #00172e 0%, #0b2a5c 52%, #2b2b82 100%) fixed; overflow-x:hidden; }
+  button { font:inherit; color:inherit; background:none; border:0; padding:0; cursor:pointer; }
+  button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible { outline:2px solid var(--aqua); outline-offset:3px; }
+  input, select { font:inherit; }
+  .ic { width:24px; height:24px; fill:currentColor; flex:none; }
+  @media (max-width:899px) { .d-only { display:none !important; } }
+  @media (min-width:900px) { .m-only { display:none !important; } }
+
+  @keyframes rise   { from { opacity:0; transform:translateY(12px); } }
+  @keyframes spin   { to { transform:rotate(360deg); } }
+  @keyframes shake  { 20% { transform:translateX(-7px); } 40% { transform:translateX(7px); } 60% { transform:translateX(-4px); } 80% { transform:translateX(4px); } }
+  @keyframes grow   { from { transform:scaleX(0); } }
+  @keyframes ping   { to { box-shadow:0 0 0 8px rgba(10,125,75,0); } }
+  @keyframes sheetUp { from { transform:translateY(40px); opacity:0; } }
+  @keyframes drawer { from { transform:translateX(40px); opacity:0; } }
+
+  /* full-screen dot field, fixed behind everything */
+  #net { position:fixed; inset:0; width:100vw; height:100vh; z-index:0; display:block; }
+  body::before { content:""; position:fixed; inset:0; z-index:0; pointer-events:none;
+                 background-image:linear-gradient(90deg, rgba(255,255,255,.05) 1px, transparent 1px); background-size:calc(100% / 6) 100%; }
+
+  /* ---------- top bar ---------- */
+  .top { position:fixed; top:0; left:0; right:0; z-index:5; display:flex; align-items:center; gap:10px; padding:14px 16px 26px;
+         background:linear-gradient(180deg, #00172e 0%, rgba(0,23,46,.85) 55%, rgba(0,23,46,0) 100%); }
+  .avatar { flex:none; width:48px; height:48px; border-radius:50%; display:grid; place-items:center; font-weight:600; color:var(--navy);
+            background:linear-gradient(135deg, var(--aqua), #7aa2ff); }
+  .search { flex:1; min-width:0; height:48px; display:flex; align-items:center; gap:8px; padding:0 16px; border-radius:99px; background:var(--soft); border:1px solid var(--stroke); }
+  .search input { flex:1; min-width:0; background:none; border:0; outline:0; color:#fff; font-size:16px; }
+  .search input::placeholder { color:rgba(169,198,234,.75); }
+  .round { flex:none; width:48px; height:48px; border-radius:50%; display:grid; place-items:center; background:var(--soft); transition:background .2s, transform .2s var(--ease); }
+  .round:hover { background:rgba(255,255,255,.26); }
+  .round:active { transform:scale(.94); }
+  .round.busy .ic { animation:spin .9s linear infinite; }
+  .add-label { font-weight:600; }
+
+  /* ---------- side: floating pill at the bottom on phones, a full sidebar on desktop ---------- */
+  .side { display:contents; }
+  .nav { position:fixed; z-index:6; left:14px; right:14px; bottom:14px; height:76px; padding:6px; display:flex; overflow-x:auto; scroll-snap-type:x mandatory;
+         border-radius:34px; background:#0a1230; border:1px solid rgba(255,255,255,.18); box-shadow:0 18px 40px rgba(0,0,0,.35); scrollbar-width:none; }
+  .nav::-webkit-scrollbar { display:none; }
+  .nav button { flex:0 0 25%; scroll-snap-align:start; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; border-radius:28px;
+                color:rgba(255,255,255,.7); font-size:12px; font-weight:500; transition:background .25s, color .25s; }
+  .nav button.on { background:rgba(255,255,255,.2); color:#fff; }
+  .nav button:hover:not(.on) { color:#fff; }
+
+  main { position:relative; z-index:1; padding:92px 14px 116px; }
+  .pane { max-width:720px; margin:0 auto; animation:rise .3s var(--ease) both; }
+
+  /* ---------- shared pieces ---------- */
+  .glass { background:var(--glass); border:1px solid var(--stroke); border-radius:24px; padding:18px; margin-top:14px; backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px); }
+  .glass.bad { background:rgba(122,15,42,.32); border-color:rgba(255,154,168,.4); }
+  .glass h2 { margin:0 0 8px; font-size:17px; font-weight:600; letter-spacing:-.01em; display:flex; align-items:center; gap:10px; }
+  .glass h2 .right { margin-left:auto; }
+  .head { display:flex; align-items:center; gap:12px; padding:8px 6px 0; flex-wrap:wrap; }
+  .head h1 { flex:1; margin:0; font-size:32px; font-weight:600; letter-spacing:-.03em; line-height:1.15; }
+  .sub { color:var(--dim); font-size:14px; padding:2px 6px 0; margin:0; }
+  .chip { display:inline-flex; align-items:center; justify-content:center; gap:6px; padding:7px 14px; border-radius:99px; background:var(--soft); color:#fff; font-size:14px; font-weight:500; white-space:nowrap; }
+  button.chip:hover, a.chip:hover { background:rgba(255,255,255,.26); }
+  .chip .ic { width:18px; height:18px; }
+  .chip.small { padding:4px 11px; font-size:13px; }
+  .chip.ok { background:rgba(124,240,180,.16); color:var(--good); }
+  .chip.badc { background:rgba(255,154,168,.2); color:var(--bad); }
+  .empty { color:var(--dim); font-size:14px; padding:6px 0; }
+  .pill { display:inline-flex; align-items:center; padding:4px 12px; border-radius:99px; font-size:12px; font-weight:500; background:rgba(255,255,255,.12); border:1px solid rgba(255,255,255,.2); }
+  .pill.ok { background:var(--cyan); color:var(--navy); border-color:var(--cyan); }
+  .pill.ok::before { content:""; width:7px; height:7px; border-radius:50%; background:#0a7d4b; margin-right:7px; animation:ping 1.6s ease-out infinite; }
+  .pill.bad { background:#ffd9de; color:var(--warn); border-color:#ffd9de; }
+  .btn { display:inline-flex; align-items:center; justify-content:center; gap:8px; height:50px; padding:0 28px; border-radius:99px; font-weight:600; font-size:16px; text-decoration:none;
+         transition:transform .2s var(--ease), background .2s; }
+  .btn.white { background:#fff; color:var(--navy); }
+  .btn.white:hover { background:var(--cyan); }
+  .btn.glassy { background:var(--soft); color:#fff; }
+  .btn.glassy:hover { background:rgba(255,255,255,.26); }
+  .btn:active { transform:scale(.97); }
+  .btn.full { width:100%; }
+  .btn .ic { width:20px; height:20px; }
+
+  /* rows: compact list on phones, table columns on desktop */
+  .row { display:flex; align-items:center; gap:14px; padding:10px 4px; border-radius:14px; width:100%; text-align:left; animation:rise .38s var(--ease) both; animation-delay:calc(var(--i, 0) * 30ms); }
+  button.row:hover { background:rgba(255,255,255,.06); }
+  .badge { flex:none; width:44px; height:44px; border-radius:50%; display:grid; place-items:center; background:var(--soft); font-weight:600; font-size:16px; }
+  .badge .ic { width:21px; height:21px; }
+  .mid { flex:1; min-width:0; }
+  .mid b { display:block; font-weight:600; font-size:15px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .mid small { display:block; color:var(--dim); font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .c { display:none; }
+  .amt { font-weight:600; font-variant-numeric:tabular-nums; white-space:nowrap; text-align:right; }
+  .amt.in { color:var(--good); }
+  .def { margin-left:6px; padding:1px 8px; border-radius:99px; background:rgba(43,211,139,.18); color:var(--good); font-size:11px; font-weight:600; vertical-align:middle; }
+  .chev { color:var(--dim); width:20px; height:20px; }
+  .thead { display:none; }
+  .bankhead { display:flex; align-items:center; gap:8px; padding:12px 4px 2px; color:var(--dim); font-size:12px; font-weight:600; letter-spacing:.08em; text-transform:uppercase; }
+  .bankhead:first-child { padding-top:2px; }
+  .bankhead.bad { color:var(--bad); }
+  .bankhead span { flex:1; }
+  .bankhead button { width:34px; height:34px; border-radius:50%; display:grid; place-items:center; color:var(--dim); }
+  .bankhead button:hover { background:rgba(255,255,255,.08); color:#fff; }
+
+  /* ---------- home ---------- */
+  .hero { text-align:center; padding-top:22px; }
+  .hero .label { margin-top:18px; color:var(--dim); font-size:16px; }
+  .balance { font-size:clamp(46px, 9vw, 60px); font-weight:600; letter-spacing:-.045em; line-height:1.1; font-variant-numeric:tabular-nums; }
+  .acct-line { display:inline-flex; align-items:center; gap:8px; padding:4px 8px; border-radius:10px; font-weight:500; }
+  .acct-line .ic { width:18px; height:18px; }
+  .acct-line:hover { background:rgba(255,255,255,.06); }
+  .hero-cta .btn, .hero-cta .chip { margin-top:24px; }
+  .hero-cta .chip { height:46px; padding:0 24px; font-size:16px; }
+  .actions { display:grid; grid-template-columns:repeat(4, 1fr); margin-top:30px; }
+  .action { display:flex; flex-direction:column; align-items:center; gap:9px; font-weight:500; }
+  .action span { width:62px; height:62px; border-radius:50%; display:grid; place-items:center; background:var(--soft); transition:background .2s, transform .2s var(--ease); }
+  .action:hover span { background:rgba(255,255,255,.26); transform:translateY(-2px); }
+  .notice { margin-top:24px; }
+  .notice .nrow { display:flex; gap:14px; align-items:center; }
+  .notice .txt { flex:1; min-width:0; }
+  .notice .badge { width:48px; height:48px; }
+  .notice b { display:block; font-size:17px; font-weight:600; }
+  .notice p { margin:2px 0 0; color:var(--dim); font-size:14px; }
+  .notice .two { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:16px; }
+  .notice .two .btn { height:44px; font-size:15px; padding:0 18px; }
+  .see-all { display:block; width:100%; height:44px; margin-top:4px; border-radius:14px; color:var(--dim); font-weight:500; }
+  .see-all:hover { background:rgba(255,255,255,.06); color:#fff; }
+  .bankline { display:flex; align-items:center; gap:12px; padding:10px 0; border-top:1px solid rgba(255,255,255,.07); }
+  .bankline:first-child { border-top:0; }
+  .bankline .mid b { font-size:15px; }
+
+  /* ---------- accounts (desktop: one card per bank) ---------- */
+  .bankcard h2 { flex-wrap:wrap; }
+  .bankcard .meta { color:var(--dim); font:12px var(--mono); font-weight:400; }
+  .bankcard .tools { display:flex; gap:8px; flex-wrap:wrap; margin-left:auto; }
+  .section-label { padding:14px 4px 4px; color:var(--dim); font-size:12px; font-weight:600; letter-spacing:.08em; text-transform:uppercase; }
+
+  /* ---------- insights ---------- */
+  .tiles { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+  .tiles .glass span { color:var(--dim); font-size:14px; }
+  .tiles .glass strong { display:block; font-size:24px; font-weight:600; letter-spacing:-.02em; font-variant-numeric:tabular-nums; }
+  .bar { padding:7px 0; }
+  .bar .h { display:flex; justify-content:space-between; gap:10px; font-size:14px; }
+  .bar .h b { font-weight:600; }
+  .track { height:7px; margin-top:6px; border-radius:99px; background:rgba(255,255,255,.13); overflow:hidden; }
+  .track i { display:block; height:100%; width:var(--w); border-radius:99px; background:linear-gradient(90deg, var(--blue), var(--aqua)); transform-origin:left;
+             animation:grow .9s var(--ease) both; animation-delay:calc(var(--i) * 90ms); }
+
+  /* ---------- advanced ---------- */
+  .kv { display:flex; gap:12px; padding:7px 0; font-size:13px; border-top:1px solid rgba(255,255,255,.06); }
+  .kv:first-child { border-top:0; }
+  .kv span { flex:none; width:110px; color:var(--dim); }
+  .kv code { flex:1; min-width:0; text-align:right; font:13px var(--mono); white-space:pre-line; word-break:break-all; }
+  .kv code.bad { color:var(--bad); }
+  .two-btn { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:12px; }
+  .two-btn .chip { height:44px; }
+  .ev { display:flex; gap:12px; padding:8px 0; animation:rise .35s var(--ease) both; }
+  .ev i { flex:none; width:8px; height:8px; margin-top:7px; border-radius:50%; background:var(--cyan); }
+  .ev.bad i { background:var(--bad); }
+  .ev b { display:block; font-size:14px; font-weight:600; }
+  .ev.bad b { color:var(--bad); }
+  .ev small { display:block; color:var(--dim); font:12px var(--mono); word-break:break-all; }
+  .log { max-height:520px; overflow:auto; }
+  .call { border-top:1px solid rgba(255,255,255,.08); padding:9px 0; font:12px/1.5 var(--mono); }
+  .call:first-child { border-top:0; }
+  .call .t { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+  .tag { padding:1px 8px; border-radius:99px; font-size:11px; font-weight:500; background:rgba(94,230,255,.15); color:var(--aqua); }
+  .tag.ok { background:rgba(124,240,180,.15); color:var(--good); }
+  .tag.err { background:rgba(255,154,168,.18); color:var(--bad); }
+  .call .ms { margin-left:auto; color:var(--dim); }
+  .call .rid { color:var(--dim); user-select:all; }
+  .call details summary { cursor:pointer; color:var(--dim); }
+  .call pre { white-space:pre-wrap; word-break:break-all; margin:6px 0 0; padding:8px; border-radius:10px; background:rgba(0,0,0,.25); max-height:260px; overflow:auto; }
+
+  /* ---------- profile: full screen on phones, a drawer on desktop ---------- */
+  .overlay { position:fixed; inset:0; z-index:20; overflow:auto; background:linear-gradient(180deg, #00172e 0%, #0b2a5c 52%, #2b2b82 100%); animation:sheetUp .3s var(--ease) both; }
+  .overlay .inner { max-width:560px; margin:0 auto; padding:14px 16px 40px; text-align:center; }
+  .overlay .bar-top { display:flex; justify-content:space-between; align-items:center; }
+  .big-avatar { width:112px; height:112px; margin:16px auto 0; border-radius:50%; display:grid; place-items:center; font-size:38px; font-weight:600; color:var(--navy);
+                background:linear-gradient(135deg, var(--aqua), #7aa2ff); border:3px solid rgba(255,255,255,.2); }
+  .overlay h1 { margin:16px 0 0; font-size:28px; font-weight:600; letter-spacing:-.02em; }
+  .chips { display:flex; justify-content:center; gap:8px; margin-top:14px; flex-wrap:wrap; }
+  .bank-card { display:flex; align-items:center; gap:14px; width:100%; text-align:left; margin-top:22px; }
+  .bank-card b { display:block; font-size:18px; font-weight:600; white-space:normal; }
+  .menu { text-align:left; padding:8px 16px; }
+  .menu button { display:flex; align-items:center; gap:18px; width:100%; padding:13px 4px; border-radius:14px; text-align:left; }
+  .menu button:hover { background:rgba(255,255,255,.06); }
+  .menu b { display:block; font-size:16px; font-weight:600; }
+  .menu small { color:var(--dim); font-size:14px; }
+  .drawer-scrim { position:fixed; inset:0; z-index:19; background:rgba(0,10,25,.5); }
+
+  /* ---------- sheets: white, bottom sheet on phones, centred dialog on desktop ---------- */
+  .scrim { position:fixed; inset:0; z-index:30; background:rgba(0,10,25,.55); display:flex; align-items:flex-end; justify-content:center; }
+  .sheet { width:100%; max-width:520px; max-height:92vh; overflow:auto; background:#fff; color:var(--ink); border-radius:28px 28px 0 0; padding:10px 22px 28px; animation:sheetUp .28s var(--ease) both; }
+  @media (min-width:700px) { .scrim { align-items:center; } .sheet { border-radius:24px; } .grab { display:none; } }
+  .grab { width:36px; height:4px; margin:0 auto; border-radius:99px; background:#d5dae0; }
+  .sheet-head { display:flex; align-items:center; padding:12px 0; border-bottom:1px solid var(--line); }
+  .sheet-head b { flex:1; text-align:center; font-size:19px; font-weight:600; }
+  .sheet-head button, .sheet-head span { width:36px; height:36px; border-radius:50%; display:grid; place-items:center; }
+  .sheet-head button:hover { background:#f0f3f7; }
+  .sheet-body { padding-top:14px; }
+  .note { color:var(--ink-dim); font-size:15px; margin:2px 0 4px; }
+  .help-btn { font-weight:700; font-size:16px; color:var(--ink); background:#f0f3f7; }
+  .help-box { margin:0 0 14px; white-space:pre-line; font-size:13.5px; }
+  .field { display:flex; align-items:center; gap:12px; width:100%; margin-top:10px; padding:14px 14px 14px 18px; border-radius:18px; background:var(--field); text-align:left; color:var(--ink); }
+  .field:hover { background:#e9edf2; }
+  .field .mid b { font-size:17px; white-space:normal; word-break:break-word; }
+  .field .mid small { color:var(--ink-dim); }
+  .or { text-align:center; color:var(--ink-dim); padding:16px 0 4px; }
+  .sbtn { display:flex; align-items:center; justify-content:center; width:100%; height:54px; margin-top:18px; border-radius:99px; font-weight:600; font-size:16px; }
+  .sbtn.dark { background:var(--navy); color:#fff; }
+  .sbtn.dark:hover { background:var(--blue); }
+  .sbtn.light { background:#f0f3f7; color:var(--ink); }
+  .sbtn.light:hover { background:#e3e8ee; }
+  .srow { display:flex; align-items:center; gap:16px; width:100%; padding:15px 4px; border-radius:12px; font-weight:600; font-size:16px; color:var(--ink); }
+  .srow:hover { background:#f4f6f9; }
+  .srow .ic { color:var(--blue); }
+  .amount { display:flex; align-items:center; gap:4px; padding:14px 0 6px; font-size:40px; font-weight:600; }
+  .amount span { color:var(--ink-dim); }
+  .amount input { flex:1; min-width:0; border:0; outline:0; font-size:40px; font-weight:600; color:var(--ink); }
+  .amount input.err { animation:shake .4s; }
+  .lbl { display:block; padding:14px 4px 6px; color:var(--ink-dim); font-size:13px; font-weight:600; }
+  .sheet select { width:100%; height:52px; padding:0 12px; border-radius:16px; border:0; background:var(--field); color:var(--ink); font-size:15px; }
+  .info-box { margin-top:18px; padding:14px 16px; border-radius:16px; background:#eaf3ff; color:var(--navy); font-size:14px; line-height:1.55; }
+
+  /* ---------- sign in ---------- */
+  .lock { position:fixed; inset:0; z-index:40; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:20px 24px 28px; text-align:center; }
+  .lock-card { width:100%; max-width:440px; }
+  .lock h1 { margin:0; font-size:34px; font-weight:600; letter-spacing:-.03em; }
+  .lock p { margin:6px 0 0; color:var(--dim); font-size:16px; }
+  .lock form { width:100%; margin-top:30px; display:flex; flex-direction:column; gap:12px; }
+  .lock input { height:56px; padding:0 22px; border-radius:99px; border:1px solid var(--stroke); background:var(--soft); color:#fff; font-size:16px; outline:0; }
+  .lock input::placeholder { color:rgba(169,198,234,.8); }
+  .lock input.pin { text-align:center; font-size:22px; letter-spacing:.6em; padding-left:calc(22px + .6em); }
+  .lock .err { color:var(--bad); font-size:14px; min-height:20px; }
+  .lock .err.go { animation:shake .38s; }
+  .lock .link { color:#fff; font-weight:500; padding:10px; margin-top:6px; }
+  .lock .web-note { color:var(--dim); font-size:13px; margin-top:4px; }
+  .lock .foot { position:absolute; bottom:22px; left:0; right:0; padding:0 16px; color:var(--dim); font:12px/1.6 var(--mono); }
+  .lock .foot svg { height:16px; width:auto; color:#fff; vertical-align:-3px; margin-left:6px; opacity:.85; }
+  body.locked .top, body.locked .side, body.locked .nav, body.locked main { visibility:hidden; }
+
+  .toast { position:fixed; left:50%; bottom:108px; z-index:50; transform:translateX(-50%); padding:10px 18px; border-radius:99px; background:#fff; color:var(--navy); font-weight:500;
+           box-shadow:0 10px 30px rgba(0,0,0,.3); animation:rise .25s var(--ease) both; }
+
+  /* =================== desktop web app =================== */
+  @media (min-width:900px) {
+    .side { display:flex; flex-direction:column; position:fixed; top:0; bottom:0; left:0; width:var(--side); z-index:6; padding:22px 14px 18px;
+            background:rgba(3,10,32,.78); border-right:1px solid var(--stroke); backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px); }
+    .brand { display:flex; align-items:center; gap:10px; padding:6px 12px 26px; white-space:nowrap; font-size:18px; font-weight:600; letter-spacing:-.02em; }
+    .brand i { width:10px; height:10px; border-radius:50%; background:var(--aqua); box-shadow:0 0 14px var(--aqua); }
+    .brand small { margin-left:auto; padding:2px 8px; border-radius:99px; border:1px solid var(--stroke); color:var(--dim); font:11px var(--mono); }
+    .nav { position:static; height:auto; padding:0; flex-direction:column; gap:2px; overflow:visible; background:none; border:0; box-shadow:none; border-radius:0; }
+    .nav button { flex:none; height:46px; flex-direction:row; justify-content:flex-start; gap:14px; padding:0 14px; border-radius:12px; font-size:15px; color:rgba(255,255,255,.72); }
+    .nav button .ic { width:22px; height:22px; }
+    .nav button.on { background:rgba(255,255,255,.13); color:#fff; }
+    .nav button:hover:not(.on) { background:rgba(255,255,255,.06); }
+    .nav-label { padding:22px 14px 8px; color:var(--dim); font-size:11px; font-weight:600; letter-spacing:.1em; text-transform:uppercase; }
+    .me { margin-top:auto; display:flex; align-items:center; gap:12px; width:100%; padding:10px; border-radius:16px; text-align:left; background:rgba(255,255,255,.06); }
+    .me:hover { background:rgba(255,255,255,.11); }
+    .me .avatar { width:40px; height:40px; font-size:14px; }
+
+    .top { left:var(--side); padding:18px 32px 30px; }
+    .top .page { margin-right:auto; font-size:15px; color:var(--dim); }
+    .top .search { flex:0 1 420px; }
+    .top .add { width:auto; padding:0 20px 0 14px; border-radius:99px; gap:8px; display:flex; background:#fff; color:var(--navy); }
+    .top .add:hover { background:var(--cyan); }
+
+    main { padding:96px 36px 48px calc(var(--side) + 36px); }
+    .pane { max-width:1240px; }
+    .head h1 { font-size:30px; }
+
+    /* home dashboard */
+    .dash { display:grid; grid-template-columns:minmax(0, 1.7fr) minmax(300px, 1fr); grid-template-areas:"hero banks" "notice notice" "recent spend"; gap:18px; margin-top:18px; align-items:start; }
+    .dash > * { margin:0; }
+    .hero { grid-area:hero; text-align:left; padding:26px 28px; background:var(--glass); border:1px solid var(--stroke); border-radius:24px; backdrop-filter:blur(8px); }
+    .hero .label { margin-top:16px; font-size:15px; }
+    .balance { font-size:54px; }
+    .acct-line { margin-left:-8px; }
+    .hero .pill { margin:0; }
+    .hero-cta .btn { margin-top:18px; }
+    .actions { display:flex; flex-wrap:wrap; gap:10px; margin-top:22px; }
+    .action { flex-direction:row; gap:10px; padding:6px 18px 6px 6px; border-radius:99px; background:var(--soft); font-size:15px; transition:background .2s; }
+    .action:hover { background:rgba(255,255,255,.26); }
+    .action span { width:36px; height:36px; background:rgba(255,255,255,.16); }
+    .action span .ic { width:20px; height:20px; }
+    .action:hover span { transform:none; }
+    .banks { grid-area:banks; }
+    .notice { grid-area:notice; }
+    .notice .nrow { gap:16px; }
+    .notice .two { display:flex; margin:0; }
+    .notice-wrap { display:flex; align-items:center; gap:18px; }
+    .recent { grid-area:recent; }
+    .spendmini { grid-area:spend; }
+
+    /* tables */
+    .thead, .tx, .acc { display:grid; align-items:center; gap:14px; }
+    .tx, .thead.tx-h { grid-template-columns:40px minmax(0, 2.1fr) minmax(0, 1.3fr) minmax(0, 1.2fr) 70px 112px; }
+    .acc, .thead.acc-h { grid-template-columns:40px minmax(0, 2fr) minmax(0, .9fr) minmax(0, 1.4fr) 120px 120px 20px; }
+    .thead { padding:6px 4px 8px; color:var(--dim); font-size:12px; font-weight:600; letter-spacing:.06em; text-transform:uppercase; border-bottom:1px solid rgba(255,255,255,.08); }
+    .thead span:last-child, .thead .r { text-align:right; }
+    .tx, .acc { padding:9px 4px; border-radius:10px; }
+    .tx .badge, .acc .badge { width:36px; height:36px; font-size:14px; }
+    .tx .badge .ic, .acc .badge .ic { width:18px; height:18px; }
+    .tx .mid small, .acc .mid small { display:none; }
+    .c { display:block; min-width:0; color:var(--dim); font-size:14px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .c.r { text-align:right; color:#fff; font-variant-numeric:tabular-nums; }
+    .c.mono { font:13px var(--mono); }
+    .tx + .tx, .acc + .acc { border-top:1px solid rgba(255,255,255,.05); }
+
+    .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:18px; align-items:start; }
+    .grid2 > *, .tiles > * { margin-top:0; }
+    .tiles { grid-template-columns:repeat(4, 1fr); gap:18px; margin-top:18px; }
+    .stack > .glass:first-child { margin-top:0; }
+
+    /* profile drawer */
+    .overlay { left:auto; width:460px; border-left:1px solid var(--stroke); box-shadow:-20px 0 60px rgba(0,0,0,.4); animation:drawer .3s var(--ease) both; }
+    .overlay .inner { padding:18px 22px 40px; }
+
+    /* sign in card */
+    .lock-card { padding:40px 36px 30px; background:var(--glass); border:1px solid var(--stroke); border-radius:28px; backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px);
+                 box-shadow:0 30px 80px rgba(0,0,0,.35); }
+    .toast { bottom:32px; left:calc(50% + var(--side) / 2); }
+  }
+  @media (min-width:900px) and (max-width:1180px) {
+    .dash { grid-template-columns:1fr; grid-template-areas:"hero" "banks" "notice" "recent" "spend"; }
+    .tx, .thead.tx-h { grid-template-columns:40px minmax(0, 2fr) minmax(0, 1.3fr) 70px 104px; }
+    .tx .c-cat, .tx-h .c-cat { display:none; }
+  }
+  @media (max-width:420px) {
+    .head h1 { font-size:28px; }
+    .tiles .glass strong { font-size:20px; }
+    .action span { width:56px; height:56px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration:.01ms !important; animation-delay:0s !important; animation-iteration-count:1 !important; transition-duration:.01ms !important; }
+  }
+</style>
+</head>
+<body class="locked">
+
+<!-- icons: Material paths, same ones the Android app uses -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M10,20v-6h4v6h5v-8h3L12,3 2,12h3v8z"/></symbol>
+  <symbol id="i-bank" viewBox="0 0 24 24"><path d="M4,10h3v7H4zM10.5,10h3v7h-3zM2,19h20v3H2zM17,10h3v7h-3zM12,1L2,6v2h20V6z"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><path d="M3,13h2v-2H3v2zM3,17h2v-2H3v2zM3,9h2V7H3v2zM7,13h14v-2H7v2zM7,17h14v-2H7v2zM7,7v2h14V7H7z"/></symbol>
+  <symbol id="i-insights" viewBox="0 0 24 24"><path d="M5,9.2h3V19H5zM10.6,5h2.8v14h-2.8zM16.2,13H19v6h-2.8z"/></symbol>
+  <symbol id="i-tune" viewBox="0 0 24 24"><path d="M3,17v2h6v-2H3zM3,5v2h10V5H3zM13,21v-2h8v-2h-8v-2h-2v6h2zM7,9v2H3v2h4v2h2V9H7zM21,13v-2H11v2h10zM15,9h2V7h4V5h-4V3h-2v6z"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><path d="M15.5,14h-0.79l-0.28,-0.27C15.41,12.59 16,11.11 16,9.5 16,5.91 13.09,3 9.5,3S3,5.91 3,9.5 5.91,16 9.5,16c1.61,0 3.09,-0.59 4.23,-1.57l0.27,0.28v0.79l5,4.99L20.49,19l-4.99,-5zM9.5,14C7.01,14 5,11.99 5,9.5S7.01,5 9.5,5 14,7.01 14,9.5 11.99,14 9.5,14z"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M17.65,6.35C16.2,4.9 14.21,4 12,4c-4.42,0 -7.99,3.58 -7.99,8s3.57,8 7.99,8c3.73,0 6.84,-2.55 7.73,-6h-2.08c-0.82,2.33 -3.04,4 -5.65,4 -3.31,0 -6,-2.69 -6,-6s2.69,-6 6,-6c1.66,0 3.14,0.69 4.22,1.78L13,11h7V4l-2.35,2.35z"/></symbol>
+  <symbol id="i-add" viewBox="0 0 24 24"><path d="M19,13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></symbol>
+  <symbol id="i-deposit" viewBox="0 0 24 24"><path d="M19,15l-1.41,-1.41L13,18.17V2H11v16.17l-4.59,-4.59L5,15l7,7L19,15z"/></symbol>
+  <symbol id="i-withdraw" viewBox="0 0 24 24"><path d="M5,9l1.41,1.41L11,5.83V22h2V5.83l4.59,4.59L19,9l-7,-7L5,9z"/></symbol>
+  <symbol id="i-transfer" viewBox="0 0 24 24"><path d="M6.99,11L3,15l3.99,4v-3H14v-2H6.99v-3zM21,9l-3.99,-4v3H10v2h7.01v3L21,9z"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><path d="M6,10c-1.1,0 -2,0.9 -2,2s0.9,2 2,2 2,-0.9 2,-2 -0.9,-2 -2,-2zM18,10c-1.1,0 -2,0.9 -2,2s0.9,2 2,2 2,-0.9 2,-2 -0.9,-2 -2,-2zM12,10c-1.1,0 -2,0.9 -2,2s0.9,2 2,2 2,-0.9 2,-2 -0.9,-2 -2,-2z"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><path d="M16,1H4C2.9,1 2,1.9 2,3v14h2V3h12V1zM19,5H8C6.9,5 6,5.9 6,7v14c0,1.1 0.9,2 2,2h11c1.1,0 2,-0.9 2,-2V7C21,5.9 20.1,5 19,5zM19,21H8V7h11V21z"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M19,6.41L17.59,5 12,10.59 6.41,5 5,6.41 10.59,12 5,17.59 6.41,19 12,13.41 17.59,19 19,17.59 13.41,12z"/></symbol>
+  <symbol id="i-card" viewBox="0 0 24 24"><path d="M20,4H4c-1.11,0 -1.99,0.89 -1.99,2L2,18c0,1.11 0.89,2 2,2h16c1.11,0 2,-0.89 2,-2V6c0,-1.11 -0.89,-2 -2,-2zM20,18H4v-6h16v6zM20,8H4V6h16v2z"/></symbol>
+  <symbol id="i-loan" viewBox="0 0 24 24"><path d="M10,20v-6h4v6h5v-8h3L12,3 2,12h3v8z"/></symbol>
+  <symbol id="i-trend" viewBox="0 0 24 24"><path d="M16,6l2.29,2.29 -4.88,4.88 -4,-4L2,16.59 3.41,18l6,-6 4,4 6.3,-6.29L22,12V6z"/></symbol>
+  <symbol id="i-chevron" viewBox="0 0 24 24"><path d="M10,6L8.59,7.41 13.17,12l-4.58,4.59L10,18l6,-6z"/></symbol>
+  <symbol id="i-person" viewBox="0 0 24 24"><path d="M12,12c2.21,0 4,-1.79 4,-4s-1.79,-4 -4,-4 -4,1.79 -4,4 1.79,4 4,4zM12,14c-2.67,0 -8,1.34 -8,4v2h16v-2c0,-2.66 -5.330,-4 -8,-4z"/></symbol>
+  <symbol id="i-link" viewBox="0 0 24 24"><path d="M3.9,12c0,-1.71 1.39,-3.1 3.1,-3.1h4V7H7c-2.76,0 -5,2.24 -5,5s2.24,5 5,5h4v-1.9H7c-1.71,0 -3.1,-1.39 -3.1,-3.1zM8,13h8v-2H8v2zM17,7h-4v1.9h4c1.71,0 3.1,1.39 3.1,3.1s-1.39,3.1 -3.1,3.1h-4V17h4c2.76,0 5,-2.24 5,-5s-2.24,-5 -5,-5z"/></symbol>
+  <symbol id="i-warning" viewBox="0 0 24 24"><path d="M1,21h22L12,2 1,21zM13,18h-2v-2h2v2zM13,14h-2v-4h2v4z"/></symbol>
+  <symbol id="i-export" viewBox="0 0 24 24"><path d="M19,9h-4V3H9v6H5l7,7 7,-7zM5,18v2h14v-2H5z"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><path d="M18,8h-1V6c0,-2.76 -2.24,-5 -5,-5S7,3.24 7,6v2H6c-1.1,0 -2,0.9 -2,2v10c0,1.1 0.9,2 2,2h12c1.1,0 2,-0.9 2,-2V10c0,-1.1 -0.9,-2 -2,-2zM12,17c-1.1,0 -2,-0.9 -2,-2s0.9,-2 2,-2 2,0.9 2,2 -0.9,2 -2,2zM15.1,8H8.9V6c0,-1.71 1.39,-3.1 3.1,-3.1 1.71,0 3.1,1.39 3.1,3.1v2z"/></symbol>
+</svg>
+
+<canvas id="net" aria-hidden="true"></canvas>
+
+<!-- ===== top bar ===== -->
+<header class="top">
+  <button class="avatar m-only" id="avatar" title="Profile" aria-label="Profile">RF</button>
+  <span class="page d-only" id="pageName">Home</span>
+  <label class="search"><svg class="ic"><use href="#i-search"/></svg><input id="search" type="search" placeholder="Search transactions" aria-label="Search transactions" autocomplete="off"></label>
+  <button class="round" id="refreshBtn" title="Refresh all banks" aria-label="Refresh"><svg class="ic"><use href="#i-refresh"/></svg></button>
+  <button class="round add" id="addTop" title="Link another bank" aria-label="Link another bank"><svg class="ic"><use href="#i-add"/></svg><span class="add-label d-only">Link a bank</span></button>
+</header>
+
+<!-- ===== sidebar (desktop) / floating bottom bar (phone) ===== -->
+<aside class="side">
+  <div class="brand d-only"><i></i>Rizvi Finance</div>
+  <nav class="nav" id="nav" aria-label="Sections">
+    <button data-pane="home"><svg class="ic"><use href="#i-home"/></svg>Home</button>
+    <button data-pane="accounts"><svg class="ic"><use href="#i-bank"/></svg>Accounts</button>
+    <button data-pane="activity"><svg class="ic"><use href="#i-list"/></svg>Activity</button>
+    <button data-pane="insights"><svg class="ic"><use href="#i-insights"/></svg>Insights</button>
+    <button data-href="/repay"><svg class="ic"><use href="#i-loan"/></svg>Loans</button>
+    <div class="nav-label d-only">Developer</div>
+    <button data-pane="advanced"><svg class="ic"><use href="#i-tune"/></svg>Advanced</button>
+  </nav>
+  <button class="me d-only" id="me"><span class="avatar" id="meAvatar">RF</span><span class="mid"><b id="meName">Rizvi Finance</b><small>View profile</small></span></button>
+</aside>
+
+<main>
+  <!-- ===== Home ===== -->
+  <section class="pane" id="p-home">
+    <div class="head d-only"><h1 id="homeGreet">Welcome</h1><p class="sub" id="homeDate" style="flex-basis:100%"></p></div>
+    <div class="dash">
+      <div class="hero">
+        <span id="status" class="pill">Not connected</span>
+        <div class="label" id="homeLabel">Total cash · GBP</div>
+        <div class="balance" id="balance">£0.00</div>
+        <button class="acct-line" id="accountLine"><svg class="ic" id="acctIcon" hidden><use href="#i-bank"/></svg><span>Link a bank to see live balances</span></button>
+        <div class="hero-cta"><button class="btn white" id="connect">Connect a bank</button><button class="chip m-only" id="accountsBtn" hidden>Accounts</button></div>
+        <div class="actions">
+          <button class="action" id="aDeposit"><span><svg class="ic"><use href="#i-deposit"/></svg></span>Deposit</button>
+          <button class="action" id="aWithdraw"><span><svg class="ic"><use href="#i-withdraw"/></svg></span>Withdraw</button>
+          <button class="action" id="aTransfer"><span><svg class="ic"><use href="#i-transfer"/></svg></span>Transfer</button>
+          <button class="action" id="aMore"><span><svg class="ic"><use href="#i-more"/></svg></span>More</button>
+        </div>
+      </div>
+      <div class="glass banks d-only">
+        <h2>Linked banks <button class="chip small right" id="addBank2"><svg class="ic"><use href="#i-add"/></svg>Add</button></h2>
+        <div id="banksList"><div class="empty">No banks linked yet.</div></div>
+      </div>
+      <div class="glass notice" id="notice" hidden>
+        <div class="notice-wrap">
+          <div class="nrow txt"><span class="badge"><svg class="ic" id="noticeIcon"><use href="#i-link"/></svg></span>
+            <div class="txt"><b id="noticeTitle"></b><p id="noticeText"></p></div></div>
+          <div class="two"><button class="btn glassy" id="noticeLeft">Dismiss</button><button class="btn white" id="noticeRight"></button></div>
+        </div>
+      </div>
+      <div class="glass recent">
+        <h2 class="d-only">Recent activity <button class="chip small right" id="seeAll2">See all</button></h2>
+        <div class="thead tx-h d-only"><span></span><span>Merchant</span><span>Bank</span><span class="c-cat">Category</span><span>Date</span><span>Amount</span></div>
+        <div id="recent"><div class="empty">Your latest transactions show here.</div></div>
+        <button class="see-all m-only" id="seeAll">See all</button>
+      </div>
+      <div class="glass spendmini d-only"><h2>Spending by category</h2><div id="spendMini"><div class="empty">Shows after the first sync.</div></div></div>
+    </div>
+  </section>
+
+  <!-- ===== Accounts ===== -->
+  <section class="pane" id="p-accounts" hidden>
+    <div class="head"><h1>Accounts</h1><button class="chip" id="addBank"><svg class="ic"><use href="#i-add"/></svg>Add bank</button></div>
+    <p class="sub" id="accSub">Link a bank to see its accounts.</p>
+    <!-- phone: grouped like the app -->
+    <div class="m-only">
+      <div class="glass"><h2>Funding methods</h2><div id="funding"><div class="empty">No bank linked yet.</div></div></div>
+      <div class="glass" id="othersCard" hidden><h2>Cards, loans and investments</h2><div id="others"></div></div>
+    </div>
+    <!-- desktop: one card per bank, as a table -->
+    <div class="d-only stack" id="bankCards" style="margin-top:18px"><div class="glass"><div class="empty">No bank linked yet.</div></div></div>
+  </section>
+
+  <!-- ===== Activity ===== -->
+  <section class="pane" id="p-activity" hidden>
+    <div class="head"><h1>Activity</h1><span class="chip" id="txCount">0</span></div>
+    <p class="sub" id="filterNote">Newest first. Search from the top bar.</p>
+    <div class="glass">
+      <div class="thead tx-h d-only"><span></span><span>Merchant</span><span>Bank</span><span class="c-cat">Category</span><span>Date</span><span>Amount</span></div>
+      <div id="txList"><div class="empty">Transactions appear here after the first sync.</div></div>
+    </div>
+  </section>
+
+  <!-- ===== Insights ===== -->
+  <section class="pane" id="p-insights" hidden>
+    <div class="head"><h1>Insights</h1></div>
+    <p class="sub" id="insightSub">Built from your synced transactions.</p>
+    <div class="tiles">
+      <div class="glass"><span>Money in</span><strong id="moneyIn" style="color:var(--good)">—</strong></div>
+      <div class="glass"><span>Money out</span><strong id="moneyOut">—</strong></div>
+      <div class="glass"><span>Net</span><strong id="moneyNet">—</strong></div>
+      <div class="glass"><span>Transactions</span><strong id="txTotal">—</strong></div>
+    </div>
+    <div class="grid2" style="margin-top:14px">
+      <div class="glass"><h2>Where it went</h2><div id="spend"><div class="empty">Spending shows here after the first sync.</div></div></div>
+      <div class="glass"><h2>Top merchants</h2><div id="merchants"><div class="empty">Nothing yet.</div></div></div>
+    </div>
+  </section>
+
+  <!-- ===== Advanced: everything technical ===== -->
+  <section class="pane" id="p-advanced" hidden>
+    <div class="head"><h1>Advanced</h1></div>
+    <p class="sub">Integration details, tools and logs.</p>
+    <div class="grid2" style="margin-top:14px">
+      <div class="stack">
+        <div class="glass"><h2>Connection</h2><div id="info"></div></div>
+        <div class="glass"><h2>Logs</h2>
+          <p class="empty" style="margin:0">Every API call this server made, from the web and the phone, with request_ids. Zipped; no secret or access_token inside.</p>
+          <a class="btn white full" id="exportLogs" href="/export.zip" download style="margin-top:12px"><svg class="ic"><use href="#i-export"/></svg>Export logs (.zip)</a>
+        </div>
+        <div class="glass"><h2>Test tools</h2>
+          <p class="empty" style="margin:0">Expire login forces ITEM_LOGIN_REQUIRED, the error a real bank gives when consent lapses. Reconnect repairs it with Link update mode.</p>
+          <div class="two-btn"><button class="chip" id="expire">Expire login</button><button class="chip" id="reconnectAdv">Reconnect</button></div>
+        </div>
+      </div>
+      <div class="stack">
+        <div class="glass"><h2>Link events <span class="chip small right" id="eventCount">0</span></h2><div id="events" class="log"><div class="empty">No events yet.</div></div></div>
+        <div class="glass"><h2>API requests <span class="chip small right" id="callCount">0</span></h2><div id="calls" class="log"><div class="empty">No requests yet.</div></div></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- ===== profile: full screen on phones, drawer on desktop ===== -->
+<div class="drawer-scrim d-only" id="profileScrim" hidden></div>
+<div class="overlay" id="profile" hidden>
+  <div class="inner">
+    <div class="bar-top">
+      <button class="round" id="profileClose" aria-label="Close profile"><svg class="ic"><use href="#i-close"/></svg></button>
+      <a class="btn white" href="/export.zip" download style="height:46px;padding:0 18px;font-size:15px"><svg class="ic"><use href="#i-export"/></svg>Export logs</a>
+    </div>
+    <div class="big-avatar" id="profileAvatar">RF</div>
+    <h1 id="profileName">Rizvi Finance</h1>
+    <div class="chips"><span class="chip" id="profileBank">No bank linked</span><span class="chip" id="profileStatus">Not connected</span></div>
+    <button class="glass bank-card" id="profileBankCard">
+      <span class="mid"><b id="profileBankTitle">Linked through Plaid</b><small id="profileBankSub" style="font-size:14px">View accounts</small></span>
+      <span class="round" style="width:44px;height:44px"><svg class="ic"><use href="#i-chevron"/></svg></span>
+    </button>
+    <div class="glass menu" id="profileMenu"></div>
+  </div>
+</div>
+
+<!-- ===== sign in: PIN 1234, or user_good / pass_good ===== -->
+<div class="lock" id="lock">
+  <div class="lock-card">
+    <h1>Welcome back</h1>
+    <p>Sign in to Rizvi Finance</p>
+    <form id="lockForm" autocomplete="off">
+      <input id="user" placeholder="Username" autocapitalize="off" hidden>
+      <input id="pass" class="pin" type="password" inputmode="numeric" maxlength="4" placeholder="PIN" aria-label="PIN">
+      <div class="err" id="lockError"></div>
+      <button class="btn white full" id="signIn">Unlock</button>
+    </form>
+    <button class="link" id="usePin">Use username and password</button>
+    <div class="web-note">Fingerprint unlock is in the phone app; the web uses PIN or password.</div>
+  </div>
+  <div class="foot"><span>{{LOGO}}</span></div>
+</div>
+
+<script>
+// ---------- state ----------
+// A bank is one Plaid Item: {item_id, name, institution_id, accounts, cursor, broken}. access_tokens stay on the server.
+const S = { banks: [], txs: [], bacs: {}, intl: {}, owners: {}, ownerInfo: null, holder: "", lastSync: "",
+            query: "", pane: "home", events: [], calls: [], busy: 0, noticeDismissed: false, locked: true, syncing: false };
+const bankOf = {};                                    // account_id -> bank
+const $ = id => document.getElementById(id);
+const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const money = (v, code) => { try { return new Intl.NumberFormat("en-GB", {style:"currency", currency: code || "GBP"}).format(v); } catch { return "£" + Number(v).toFixed(2); } };
+const nice = s => s ? s[0] + s.slice(1).toLowerCase().replace(/_/g, " ") : "Other";
+const sortCode = s => String(s || "").replace(/(\d\d)(?=\d)/g, "$1-");
+const spaced = s => String(s || "").replace(/(.{4})(?=.)/g, "$1 ");
+const merchant = t => t.merchant_name || t.name || "";
+const category = t => nice((t.personal_finance_category || {}).primary);
+const shortDate = d => { const x = new Date(d + "T00:00:00"); return isNaN(x) ? d : x.toLocaleDateString("en-GB", {day:"numeric", month:"short"}); };
+const initials = n => { const p = n.trim().split(/\s+/); return (p[0][0] + (p.length > 1 ? p[p.length - 1][0] : "")).toUpperCase(); };
+const ic = id => `<svg class="ic"><use href="#i-${id}"/></svg>`;
+const isCash = a => a && a.type === "depository";
+const currency = a => (a.balances || {}).iso_currency_code || "GBP";
+const allAccounts = () => S.banks.flatMap(b => b.accounts);
+const connected = () => S.banks.length > 0;
+const firstBroken = () => S.banks.find(b => b.broken);
+const bankNames = () => S.banks.map(b => b.name).join(", ") || "—";
+const now = () => new Date().toLocaleTimeString("en-GB");
+const greet = () => { const h = new Date().getHours(); return h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening"; };
+const PANE_NAMES = {home: "Home", accounts: "Accounts", activity: "Activity", insights: "Insights", advanced: "Advanced"};
+
+function toast(msg) {
+  document.querySelectorAll(".toast").forEach(t => t.remove());
+  const t = document.createElement("div"); t.className = "toast"; t.textContent = msg;
+  document.body.append(t); setTimeout(() => t.remove(), 2200);
+}
+
+// ---------- server ----------
+// One call through gui.py. Returns Plaid's response on 200; otherwise logs it, marks a bank broken on
+// ITEM_LOGIN_REQUIRED, and returns null.
+async function api(name, body = {}, bank = null) {
+  if (bank) body.item_id = bank.item_id;
+  const quiet = name === "status";                    // the background check for banks linked elsewhere
+  if (!quiet) setBusy(+1);
+  const t0 = performance.now();
+  try {
+    const res = await fetch("/api/" + name, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
+    const out = await res.json();
+    if (out.error) { if (!quiet) { event("error", out.error, true); toast(out.error); } return null; }
+    if (quiet) return out.response;
+    out.ms = Math.round(performance.now() - t0);
+    out.bank = bank ? bank.name : "";
+    logCall(out);
+    const r = out.response || {};
+    const path = out.call.replace("POST ", "");
+    if (out.status === 200) { event(`${path}  ${out.status}`, (bank ? bank.name + "  ·  " : "") + (r.request_id ? "request_id " + r.request_id : "")); return r; }
+    event(`${path}  ${out.status}`, (bank ? bank.name + "  ·  " : "") + (r.error_code || "") + (r.request_id ? "  ·  request_id " + r.request_id : ""), true);
+    if (r.error_code === "ITEM_LOGIN_REQUIRED" && bank) markBroken(bank);
+    return null;
+  } catch (e) {
+    if (!quiet) event("error", "Can't reach gui.py: " + e.message, true);
+    return null;
+  } finally { if (!quiet) setBusy(-1); }
+}
+
+function setBusy(d) { S.busy = Math.max(0, S.busy + d); $("refreshBtn").classList.toggle("busy", S.busy > 0); }
+
+// ---------- banks ----------
+async function loadBank(b) {
+  const auth = await api("auth", {}, b);
+  if (!auth) return;
+  for (const n of (auth.numbers || {}).bacs || []) S.bacs[n.account_id] = n;
+  for (const n of (auth.numbers || {}).international || []) S.intl[n.account_id] = n;
+  b.accounts = auth.accounts || [];
+  const id = await api("identity", {}, b);
+  for (const a of (id && id.accounts) || []) {
+    const names = (a.owners || []).flatMap(o => o.names || []);
+    if (!S.ownerInfo && a.owners && a.owners[0]) S.ownerInfo = a.owners[0];
+    S.owners[a.account_id] = names.join(", ");
+    if (!S.holder && names[0]) S.holder = names[0];
+  }
+  const bal = await api("balance", {}, b);          // live from the bank, not the cached copy in /auth/get
+  if (bal) b.accounts = bal.accounts || b.accounts;
+  b.accounts.forEach(a => bankOf[a.account_id] = b);
+  b.broken = false;
+  await syncTx(b);
+}
+
+// /transactions/sync is cursor based: keep asking while has_more, then keep next_cursor for next time.
+async function syncTx(b) {
+  let r;
+  do {
+    r = await api("transactions", b.cursor ? {cursor: b.cursor} : {}, b);
+    if (!r) return;
+    const stale = new Set([...(r.removed || []), ...(r.modified || [])].map(t => t.transaction_id));
+    S.txs = S.txs.filter(t => !stale.has(t.transaction_id)).concat(r.added || [], r.modified || []);
+    b.cursor = r.next_cursor || b.cursor;
+  } while (r.has_more);
+}
+
+function afterLoad() {
+  S.txs.sort((a, b) => b.date.localeCompare(a.date));
+  S.lastSync = now();
+  renderAll();
+}
+
+async function reloadAll() {
+  for (const b of S.banks) { await loadBank(b); afterLoad(); }
+}
+
+// The server is shared with the phone app: pick up banks linked or removed there.
+async function syncFromServer() {
+  if (S.syncing) return;
+  S.syncing = true;
+  try {
+    const st = await api("status");
+    if (!st) return;
+    const ids = new Set((st.items || []).map(i => i.item_id));
+    const gone = S.banks.filter(b => !ids.has(b.item_id));
+    gone.forEach(dropBank);
+    const fresh = (st.items || []).filter(i => !S.banks.some(b => b.item_id === i.item_id));
+    for (const it of fresh) {
+      const inst = it.institution || {};
+      const b = {item_id: it.item_id, name: inst.name || "Bank", institution_id: inst.institution_id || "", accounts: [], cursor: "", broken: false};
+      S.banks.push(b);
+      event("Bank linked on the server", b.name);
+      await loadBank(b);
+      afterLoad();                                     // show each bank as soon as it has loaded
+    }
+    if (gone.length || !S.lastSync) afterLoad();
+  } finally { S.syncing = false; }
+}
+
+function dropBank(b) {
+  S.banks = S.banks.filter(x => x !== b);
+  const ids = new Set(b.accounts.map(a => a.account_id));
+  S.txs = S.txs.filter(t => !ids.has(t.account_id));
+  ids.forEach(id => { delete bankOf[id]; delete S.bacs[id]; delete S.intl[id]; delete S.owners[id]; });
+  if (!S.banks.length) { S.ownerInfo = null; S.holder = ""; }
+}
+
+async function expireLogin(b) {
+  if (!await api("break", {}, b)) return;
+  await api("balance", {}, b);                       // the real ITEM_LOGIN_REQUIRED comes back here
+}
+
+async function removeBank(b) {
+  if (!await api("remove", {}, b)) return;
+  dropBank(b);
+  event("Bank removed", b.name);
+  afterLoad();
+}
+
+function markBroken(b) {
+  b.broken = true;
+  renderHealth(); renderAccounts(); renderAdvanced();
+  const n = $("notice"); n.style.animation = "none"; void n.offsetWidth; n.style.animation = "shake .45s";
+}
+
+// ---------- Plaid Link (web) ----------
+// repair = a linked bank going through update mode; null = link another bank.
+async function startLink(repair = null) {
+  const r = await api("link_token", repair ? {item_id: repair.item_id} : {});
+  if (!r) return;
+  Plaid.create({
+    token: r.link_token,
+    onSuccess: async (public_token, md) => {
+      if (repair) {                                  // update mode: same Item, nothing to exchange
+        event("Login repaired", repair.name);
+        repair.broken = false;
+        await loadBank(repair); afterLoad(); return;
+      }
+      const inst = (md && md.institution) || {};
+      event("public_token received", inst.name || "");
+      const ex = await api("exchange", {public_token, institution: {name: inst.name, institution_id: inst.institution_id}});
+      if (!ex) return;
+      const b = {item_id: ex.item_id, name: inst.name || "Bank", institution_id: inst.institution_id || "", accounts: [], cursor: "", broken: false};
+      S.banks.push(b); S.noticeDismissed = false;
+      await loadBank(b); afterLoad();
+    },
+    onExit: err => event("Link closed", err ? `${err.error_code}  ${err.error_message}` : "by the user", !!err),
+    onEvent: (name, md) => event(name, [md.institution_name, md.view_name, md.error_code, md.exit_status].filter(Boolean).join("  ")),
+  }).open();
+}
+
+// ---------- logs ----------
+function event(name, detail = "", bad = false) {
+  bad = bad || /error/i.test(name) || /_REQUIRED|ERROR/.test(detail);
+  S.events.unshift({time: now(), name, detail, bad});
+  if (S.pane === "advanced") { renderEvents(); renderAdvanced(); }
+  $("eventCount").textContent = S.events.length;
+}
+
+function logCall(out) {
+  S.calls.unshift(out);
+  if (S.pane === "advanced") renderCalls();
+  $("callCount").textContent = S.calls.length;
+}
+
+// ---------- navigation ----------
+function select(pane, animate = true) {
+  S.pane = pane;
+  $("pageName").textContent = PANE_NAMES[pane];
+  document.querySelectorAll(".nav button").forEach(b => {
+    const on = b.dataset.pane === pane;
+    b.classList.toggle("on", on);
+    if (on && innerWidth < 900) b.scrollIntoView({block: "nearest", inline: "nearest", behavior: animate ? "smooth" : "auto"});
+  });
+  document.querySelectorAll(".pane").forEach(p => {
+    const on = p.id === "p-" + pane;
+    p.hidden = !on;
+    if (on && animate) { p.style.animation = "none"; void p.offsetWidth; p.style.animation = ""; }
+  });
+  if (pane !== "activity" && S.query) { $("search").value = ""; S.query = ""; renderTx(); }
+  if (pane === "advanced") { renderEvents(); renderCalls(); renderAdvanced(); }
+  scrollTo(0, 0);
+}
+
+// ---------- rendering ----------
+function renderAll() { renderHealth(); renderAccounts(); renderTx(); renderInsights(); renderAdvanced(); renderProfile(); }
+
+function renderHealth() {
+  const bad = firstBroken(), on = connected();
+  const st = $("status");
+  st.textContent = !on ? "Not connected" : bad ? "Login required" : "Active";
+  st.className = "pill " + (!on ? "" : bad ? "bad" : "ok");
+  net.broken = !!bad;
+  if (bad) showNotice(bad);
+  else if (on && !S.noticeDismissed) showNotice(null);
+  else $("notice").hidden = true;
+}
+
+function showNotice(bad) {
+  const n = $("notice");
+  n.hidden = false;
+  n.classList.toggle("bad", !!bad);
+  $("noticeIcon").innerHTML = `<use href="#i-${bad ? "warning" : "link"}"/>`;
+  if (bad) {
+    $("noticeTitle").textContent = `${bad.name} needs you to sign in again`;
+    $("noticeText").textContent = "The bank asked for the login to be confirmed. Its balances and activity pause until you reconnect.";
+    $("noticeRight").textContent = "Reconnect";
+    $("noticeRight").onclick = () => startLink(bad);
+  } else {
+    const n2 = allAccounts().length;
+    $("noticeTitle").textContent = S.banks.length === 1 ? `${S.banks[0].name} is linked` : `${S.banks.length} banks linked`;
+    $("noticeText").textContent = (S.banks.length > 1 ? bankNames() + ". " : "") + `${n2} accounts shared through Plaid. Read-only, and you can remove a bank any time.`;
+    $("noticeRight").textContent = "View accounts";
+    $("noticeRight").onclick = () => select("accounts");
+  }
+}
+
+function defaultAccount() {
+  const cash = allAccounts().filter(isCash);
+  return cash.find(a => a.subtype === "checking") || cash[0] || null;
+}
+
+let shownTotal = 0;
+function countUp(to, code) {
+  const el = $("balance"), from = shownTotal; shownTotal = to;
+  if (calm) { el.textContent = money(to, code); return; }
+  const t0 = performance.now();
+  (function step(t) {
+    const p = Math.min(1, (t - t0) / 900);
+    el.textContent = money(from + (to - from) * (1 - Math.pow(1 - p, 3)), code);
+    if (p < 1) requestAnimationFrame(step);
+  })(t0);
+}
+
+function iconFor(a) { return {credit: "card", loan: "loan", investment: "trend"}[a.type] || "bank"; }
+
+// One account: compact row on phones, table row on desktop (type, number, balance, available).
+function accountRow(a, isDefault, i) {
+  const b = a.balances || {}, bn = S.bacs[a.account_id];
+  const mask = a.mask ? `•••• ${esc(a.mask)}  ·  ` : "";
+  const number = bn ? `${sortCode(bn.sort_code)}  ${bn.account}` : a.mask ? `•••• ${a.mask}` : "—";
+  return `<button class="row acc" style="--i:${i}" data-acc="${esc(a.account_id)}">
+    <span class="badge">${ic(iconFor(a))}</span>
+    <span class="mid"><b>${esc(a.name)}${isDefault ? '<span class="def">Default</span>' : ""}</b><small>${mask}${b.current == null ? "—" : money(b.current, currency(a))}</small></span>
+    <span class="c">${esc(nice(a.subtype))}</span>
+    <span class="c mono">${esc(number)}</span>
+    <span class="c r">${b.current == null ? "—" : money(b.current, currency(a))}</span>
+    <span class="c r">${b.available == null ? "—" : money(b.available, currency(a))}</span>
+    <svg class="ic chev"><use href="#i-chevron"/></svg></button>`;
+}
+
+function bankHead(b) {
+  return `<div class="bankhead ${b.broken ? "bad" : ""}"><span>${esc(b.name)}${b.broken ? "  ·  login required" : ""}</span>
+    <button data-bank="${esc(b.item_id)}" title="Options for ${esc(b.name)}" aria-label="Options for ${esc(b.name)}">${ic("more")}</button></div>`;
+}
+
+function renderAccounts() {
+  let total = 0, code = "GBP", defaultSet = false, cash = "", other = "", ci = 0, oi = 0;
+  const defaults = new Set();
+  for (const b of S.banks) {
+    const c = b.accounts.filter(isCash), o = b.accounts.filter(a => !isCash(a));
+    if (c.length) cash += bankHead(b);
+    for (const a of c) {
+      if ((a.balances || {}).current != null) total += a.balances.current;
+      code = currency(a);
+      const isDef = !defaultSet && a.subtype === "checking"; defaultSet ||= isDef;
+      if (isDef) defaults.add(a.account_id);
+      cash += accountRow(a, isDef, ci++);
+    }
+    if (o.length) other += bankHead(b);
+    for (const a of o) other += accountRow(a, false, oi++);
+  }
+  // phone: grouped like the app
+  $("funding").innerHTML = cash || `<div class="empty">${connected() ? "No current or savings accounts linked." : "No bank linked yet."}</div>`;
+  $("others").innerHTML = other;
+  $("othersCard").hidden = !other;
+  // desktop: a card per bank with its own tools
+  const head = `<div class="thead acc-h"><span></span><span>Account</span><span>Type</span><span>Sort code · number</span><span class="r">Balance</span><span class="r">Available</span><span></span></div>`;
+  $("bankCards").innerHTML = !connected() ? `<div class="glass"><div class="empty">No bank linked yet. Use “Link a bank” at the top.</div></div>`
+    : S.banks.map(b => {
+      const c = b.accounts.filter(isCash), o = b.accounts.filter(a => !isCash(a));
+      return `<div class="glass bankcard"><h2>${esc(b.name)} <span class="chip small ${b.broken ? "badc" : "ok"}">${b.broken ? "Login required" : "Active"}</span>
+          <span class="meta">${b.accounts.length} accounts · item ${esc(b.item_id.slice(0, 10))}…</span>
+          <span class="tools"><button class="chip small" data-act="refresh" data-item="${esc(b.item_id)}">${ic("refresh")}Refresh</button>
+          <button class="chip small" data-act="reconnect" data-item="${esc(b.item_id)}">${ic("link")}Reconnect</button>
+          <button class="chip small" data-act="expire" data-item="${esc(b.item_id)}">${ic("warning")}Expire login</button>
+          <button class="chip small" data-act="remove" data-item="${esc(b.item_id)}">${ic("close")}Remove</button></span></h2>
+        ${head}
+        ${c.length ? `<div class="section-label">Current and savings</div>` + c.map((a, i) => accountRow(a, defaults.has(a.account_id), i)).join("") : ""}
+        ${o.length ? `<div class="section-label">Cards, loans and investments</div>` + o.map((a, i) => accountRow(a, false, i)).join("") : ""}
+      </div>`;
+    }).join("");
+  const n = allAccounts().length;
+  $("accSub").textContent = !connected() ? "Link a bank to see its accounts." : `${S.banks.length} ${S.banks.length === 1 ? "bank" : "banks"}  ·  ${n} accounts  ·  click one for its details`;
+
+  // home
+  $("homeLabel").textContent = S.banks.length > 1 ? `Total cash across ${S.banks.length} banks  ·  ${code}` : `Total cash  ·  ${code}`;
+  countUp(total, code);
+  const def = defaultAccount(), bn = def && S.bacs[def.account_id];
+  $("accountLine").querySelector("span").textContent = !connected() ? "Link a bank to see live balances"
+    : bn ? `${sortCode(bn.sort_code)}  ·  ${bn.account}` : bankNames();
+  $("acctIcon").toggleAttribute("hidden", !connected());   // SVG has no .hidden property
+  $("connect").hidden = connected();
+  $("accountsBtn").hidden = !connected();
+  document.querySelectorAll(".action").forEach(a => a.style.opacity = connected() || a.id === "aMore" ? 1 : .55);
+  $("banksList").innerHTML = !connected() ? `<div class="empty">No banks linked yet.</div><button class="btn white full" style="margin-top:10px" data-act="link">Link a bank</button>`
+    : S.banks.map(b => {
+      const cashTotal = b.accounts.filter(isCash).reduce((s, a) => s + ((a.balances || {}).current || 0), 0);
+      return `<div class="bankline"><span class="badge">${ic("bank")}</span><span class="mid"><b>${esc(b.name)}</b><small>${b.accounts.length} accounts · ${money(cashTotal)} cash</small></span>
+        <span class="chip small ${b.broken ? "badc" : "ok"}">${b.broken ? "Login required" : "Active"}</span>
+        <button class="round" style="width:36px;height:36px;background:none" data-bank="${esc(b.item_id)}" aria-label="Options for ${esc(b.name)}">${ic("more")}</button></div>`;
+    }).join("");
+  const name = S.holder ? S.holder.split(/\s+/)[0] : "";
+  $("homeGreet").textContent = greet() + (name ? ", " + name : "");
+  $("homeDate").textContent = new Date().toLocaleDateString("en-GB", {weekday: "long", day: "numeric", month: "long"})
+    + (S.lastSync ? `  ·  synced ${S.lastSync}` : "");
+  const ini = S.holder ? initials(S.holder) : "RF";
+  $("avatar").textContent = $("meAvatar").textContent = ini;
+  $("meName").textContent = S.holder || "Rizvi Finance";
+}
+
+const bankName = t => (bankOf[t.account_id] || {}).name || "";
+
+// One transaction: compact row on phones, table row on desktop (bank, category, date columns).
+function txRow(t, i) {
+  const m = merchant(t), out = t.amount > 0;
+  const where = S.banks.length > 1 ? esc(bankName(t)) + "  ·  " : "";
+  return `<div class="row tx" style="--i:${Math.min(i, 14)}"><span class="badge">${esc((m[0] || "?").toUpperCase())}</span>
+    <span class="mid"><b>${esc(m)}</b><small>${where}${shortDate(t.date)}  ·  ${esc(category(t))}</small></span>
+    <span class="c">${esc(bankName(t))}</span><span class="c c-cat">${esc(category(t))}</span><span class="c">${shortDate(t.date)}</span>
+    <span class="amt ${out ? "" : "in"}">${out ? "−" : "+"}${money(Math.abs(t.amount), t.iso_currency_code || "GBP")}</span></div>`;
+}
+
+function renderTx() {
+  const q = S.query.toLowerCase();
+  const shown = !q ? S.txs : S.txs.filter(t => [merchant(t), category(t), bankName(t)].some(s => s.toLowerCase().includes(q)));
+  $("txCount").textContent = q ? `${shown.length} of ${S.txs.length}` : S.txs.length;
+  $("filterNote").textContent = q ? `Matching “${S.query}”  ·  Esc clears it`
+    : S.banks.length > 1 ? "Newest first, all banks. Search from the top bar." : "Newest first. Search from the top bar.";
+  const none = connected() ? "Still syncing. Refresh in a few seconds." : "Transactions appear here after the first sync.";
+  $("txList").innerHTML = !S.txs.length ? `<div class="empty">${none}</div>`
+    : !shown.length ? `<div class="empty">Nothing matches that search.</div>` : shown.slice(0, 150).map(txRow).join("");
+  const n = innerWidth >= 900 ? 7 : 4;
+  $("recent").innerHTML = S.txs.length ? S.txs.slice(0, n).map(txRow).join("")
+    : `<div class="empty">${connected() ? "Still syncing." : "Your latest transactions show here."}</div>`;
+}
+
+function renderInsights() {
+  let inn = 0, out = 0, first = null, last = null;
+  const byCat = {}, byM = {}, visits = {};
+  for (const t of S.txs) {
+    if (!first || t.date < first) first = t.date;
+    if (!last || t.date > last) last = t.date;
+    if (t.amount < 0) { inn -= t.amount; continue; }
+    out += t.amount;
+    byCat[category(t)] = (byCat[category(t)] || 0) + t.amount;
+    byM[merchant(t)] = (byM[merchant(t)] || 0) + t.amount;
+    visits[merchant(t)] = (visits[merchant(t)] || 0) + 1;
+  }
+  const has = S.txs.length > 0;
+  $("moneyIn").textContent = has ? "+" + money(inn) : "—";
+  $("moneyOut").textContent = has ? money(out) : "—";
+  $("moneyNet").textContent = has ? (inn - out >= 0 ? "+" : "−") + money(Math.abs(inn - out)) : "—";
+  $("txTotal").textContent = has ? S.txs.length : "—";
+  $("insightSub").textContent = first ? `${shortDate(first)} to ${shortDate(last)}  ·  ${S.txs.length} transactions${S.banks.length > 1 ? "  ·  " + S.banks.length + " banks" : ""}`
+    : "Built from your synced transactions.";
+  const cats = Object.entries(byCat).sort((a, b) => b[1] - a[1]);
+  const bars = list => list.map(([k, v], i) => `<div class="bar"><div class="h"><span>${esc(k)}</span><b>${money(v)}</b></div>
+      <div class="track"><i style="--w:${(v / cats[0][1] * 100).toFixed(1)}%;--i:${i}"></i></div></div>`).join("");
+  $("spend").innerHTML = cats.length ? bars(cats.slice(0, 8)) : `<div class="empty">No spending yet.</div>`;
+  $("spendMini").innerHTML = cats.length ? bars(cats.slice(0, 5)) : `<div class="empty">Shows after the first sync.</div>`;
+  const top = Object.entries(byM).sort((a, b) => b[1] - a[1]).slice(0, 6);
+  $("merchants").innerHTML = top.length ? top.map(([k, v], i) => `<div class="row" style="--i:${i}"><span class="badge">${esc((k[0] || "?").toUpperCase())}</span>
+      <span class="mid"><b>${esc(k)}</b><small>${visits[k]} ${visits[k] === 1 ? "payment" : "payments"}</small></span><span class="amt">${money(v)}</span></div>`).join("")
+    : `<div class="empty">Nothing yet.</div>`;
+}
+
+function renderAdvanced() {
+  const bad = firstBroken();
+  const rows = [
+    ["Status", !connected() ? "Not connected" : bad ? `ITEM_LOGIN_REQUIRED (${bad.name})` : "Active", !!bad],
+    ["Banks", bankNames()],
+    ["Item IDs", S.banks.map(b => b.item_id).join("\n") || "—"],
+    ["Accounts", connected() ? allAccounts().length : "—"],
+    ["Last synced", S.lastSync || "—"],
+    ["Environment", "GB · via gui.py"],
+    ["Link", "Web (link-initialize.js)"],
+    ["API calls", S.calls.length],
+    ["Link events", S.events.length],
+  ];
+  $("info").innerHTML = rows.map(([k, v, b]) => `<div class="kv"><span>${k}</span><code class="${b ? "bad" : ""}">${esc(v)}</code></div>`).join("");
+}
+
+function renderEvents() {
+  $("events").innerHTML = S.events.length ? S.events.slice(0, 80).map(e =>
+    `<div class="ev ${e.bad ? "bad" : ""}"><i></i><div><b>${esc(e.name)}</b><small>${e.time}${e.detail ? "  " + esc(e.detail) : ""}</small></div></div>`).join("")
+    : `<div class="empty">No events yet.</div>`;
+}
+
+function renderCalls() {
+  $("calls").innerHTML = S.calls.length ? S.calls.slice(0, 80).map(c => {
+    const r = c.response || {}, bad = c.status !== 200;
+    return `<div class="call"><div class="t"><span class="tag">POST</span><b>${esc(c.call.replace("POST ", ""))}</b>
+      <span class="tag ${bad ? "err" : "ok"}">${c.status}${bad && r.error_code ? " " + esc(r.error_code) : ""}</span><span class="ms">${c.ms} ms</span></div>
+      ${r.request_id ? `<div class="rid">request_id ${esc(r.request_id)}${c.bank ? "  ·  " + esc(c.bank) : ""}</div>` : ""}
+      <details${bad ? " open" : ""}><summary>request / response</summary><pre>${esc(JSON.stringify(c.sent, null, 1))}</pre><pre>${esc(JSON.stringify(r, null, 1).slice(0, 4000))}</pre></details></div>`;
+  }).join("") : `<div class="empty">No requests yet.</div>`;
+}
+
+function renderProfile() {
+  const bad = firstBroken();
+  $("profileName").textContent = S.holder || "Rizvi Finance";
+  $("profileAvatar").textContent = S.holder ? initials(S.holder) : "RF";
+  $("profileBank").textContent = !connected() ? "No bank linked" : S.banks.length === 1 ? S.banks[0].name : `${S.banks.length} banks`;
+  $("profileStatus").textContent = !connected() ? "Not connected" : bad ? "Login required" : "Active";
+  $("profileStatus").style.color = bad ? "var(--bad)" : "";
+  $("profileBankTitle").textContent = connected() ? bankNames() : "No bank linked";
+  $("profileBankSub").textContent = connected() ? `${allAccounts().length} accounts  ·  linked through Plaid` : "Link one from Home";
+}
+
+// ---------- sheets ----------
+function sheet(title) {
+  closeSheet();
+  const scrim = document.createElement("div");
+  scrim.className = "scrim"; scrim.id = "scrim";
+  scrim.innerHTML = `<div class="sheet" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="grab"></div>
+    <div class="sheet-head"><span></span><b>${esc(title)}</b><button aria-label="Close">${ic("close")}</button></div><div class="sheet-body"></div></div>`;
+  scrim.addEventListener("click", e => { if (e.target === scrim) closeSheet(); });
+  scrim.querySelector(".sheet-head button").onclick = closeSheet;
+  document.body.append(scrim);
+  return scrim.querySelector(".sheet-body");
+}
+function closeSheet() { const s = $("scrim"); if (s) s.remove(); }
+
+function field(label, shown, copy) {
+  const b = document.createElement("button");
+  b.className = "field";
+  b.innerHTML = `<span class="mid"><b>${esc(shown)}</b><small>${esc(label)}</small></span>${ic("copy")}`;
+  b.onclick = async () => { try { await navigator.clipboard.writeText(copy); toast(label + " copied"); } catch { toast("Copy blocked by the browser"); } };
+  return b;
+}
+const sbtn = (label, dark, fn) => { const b = document.createElement("button"); b.className = "sbtn " + (dark ? "dark" : "light"); b.textContent = label; b.onclick = fn; return b; };
+// "?" in the sheet header: the long explanation stays hidden until asked for. text can be a function (read on open).
+function sheetHelp(body, text) {
+  const slot = body.parentNode.querySelector(".sheet-head span");
+  slot.innerHTML = `<button class="help-btn" aria-label="Help" aria-expanded="false">?</button>`;
+  const box = document.createElement("div"); box.className = "info-box help-box"; box.hidden = true;
+  body.prepend(box);
+  slot.firstChild.onclick = () => {
+    box.hidden = !box.hidden; slot.firstChild.setAttribute("aria-expanded", !box.hidden);
+    if (!box.hidden) box.textContent = typeof text === "function" ? text() : text;
+  };
+}
+const note = text => { const p = document.createElement("p"); p.className = "note"; p.textContent = text; return p; };
+const srow = (icon, label, fn) => { const b = document.createElement("button"); b.className = "srow"; b.innerHTML = ic(icon) + esc(label); b.onclick = () => { closeSheet(); fn(); }; return b; };
+
+// Copyable payment details for one account, straight from /auth/get.
+function showDetails(a, title = "Account details") {
+  if (!a) return toast("Connect a bank first");
+  const body = sheet(title), bk = bankOf[a.account_id];
+  body.append(note(`Pay into ${a.name}${bk && S.banks.length > 1 ? " at " + bk.name : ""} from any UK bank with these details.`));
+  const b = S.bacs[a.account_id], n = S.intl[a.account_id], owner = S.owners[a.account_id];
+  if (b) { body.append(field("Sort code", sortCode(b.sort_code), b.sort_code), field("Account number", b.account, b.account)); }
+  if (n) { body.append(field("IBAN", spaced(n.iban), n.iban), field("BIC", n.bic, n.bic)); }
+  if (!b && !n) body.append(note("Plaid returned no payment details for this type of account."));
+  if (owner) body.append(field("Account holder", owner, owner));
+  if (b || n) {
+    const or = document.createElement("div"); or.className = "or"; or.textContent = "or"; body.append(or);
+    const hint = note("Send the details to whoever is paying you."); hint.style.textAlign = "center"; body.append(hint);
+    const msg = [a.name, owner && "Name: " + owner, b && "Sort code: " + sortCode(b.sort_code), b && "Account number: " + b.account,
+                 n && "IBAN: " + n.iban, n && "BIC: " + n.bic].filter(Boolean).join("\n");
+    body.append(sbtn("Share account details", false, async () => {
+      if (navigator.share) { try { await navigator.share({title: a.name, text: msg}); } catch {} }
+      else { try { await navigator.clipboard.writeText(msg); toast("Details copied, ready to paste"); } catch { toast("Copy blocked by the browser"); } }
+    }));
+  }
+}
+
+// Withdraw or move money between accounts (across banks too). Sandbox: drafts it and explains what production would do.
+function showMove(kind) {
+  const cash = allAccounts().filter(isCash);
+  if (!cash.length) return toast("Connect a bank first");
+  const transfer = kind === "Transfer", body = sheet(kind);
+  body.append(note(transfer ? "Move money between your accounts, at the same bank or across banks." : "Send money out to another bank account."));
+  const label = a => (S.banks.length > 1 ? bankName(a) + " · " : "") + `${a.name}  ·  ${money(a.balances.current, currency(a))}`;
+  const opts = cash.map((a, i) => `<option value="${i}">${esc(label(a))}</option>`).join("");
+  const box = document.createElement("div");
+  box.innerHTML = `<div class="amount"><span>£</span><input id="amt" inputmode="decimal" placeholder="0.00" aria-label="Amount"></div>
+    <label class="lbl" for="from">From</label><select id="from">${opts}</select>
+    <label class="lbl" for="to">To</label><select id="to">${transfer ? opts : "<option>External account  ·  added as a payee</option>"}</select>`;
+  body.append(box);
+  if (transfer && cash.length > 1) box.querySelector("#to").value = "1";
+  body.append(sbtn("Review", true, () => {
+    const amt = box.querySelector("#amt"), v = parseFloat(amt.value), f = +box.querySelector("#from").value, t = +box.querySelector("#to").value;
+    if (!(v > 0)) { amt.classList.remove("err"); void amt.offsetWidth; amt.classList.add("err"); amt.focus(); return; }
+    if (transfer && f === t) return toast("Pick two different accounts");
+    const fromName = cash[f].name, toName = transfer ? cash[t].name : "External account", sum = money(v);
+    body.innerHTML = `<div class="amount" style="padding-top:10px">${sum}</div>`;
+    body.append(note(`${fromName}  →  ${toName}`));
+    const info = document.createElement("div"); info.className = "info-box";
+    info.textContent = "Drafted. No money moves in this demo.";
+    sheetHelp(body, "A real transfer would create a UK payment through Plaid Payment Initiation, and you'd approve it in your bank's app before it's sent.");
+    body.append(info, sbtn("Done", true, closeSheet));
+    event(kind + " drafted", `${sum}  ·  ${fromName} → ${toName}  ·  not sent`);
+  }));
+  setTimeout(() => box.querySelector("#amt").focus(), 50);
+}
+
+function showMore() {
+  const body = sheet("More");
+  body.append(
+    srow("bank", "Account details", () => showDetails(defaultAccount())),
+    srow("refresh", "Refresh all banks", () => connected() ? reloadAll() : toast("Connect a bank first")),
+    srow("add", "Link another bank", () => startLink()),
+    srow("deposit", "Take a loan", () => showLoan()),
+    srow("add", "Use test borrower", () => showTestBorrower()),
+    srow("transfer", "Loan repayments", () => location.href = "/repay"),
+    srow("insights", "Insights", () => select("insights")),
+    srow("tune", "Advanced", () => select("advanced")));
+}
+
+// Sandbox only: swap the linked banks for a made-up borrower with realistic income and bills (see sandbox_borrower in gui.py).
+function showTestBorrower() {
+  const body = sheet("Test borrower");
+  sheetHelp(body, "Replaces the banks linked now with a made-up Barclays customer: salary £2,000 a month, rent and bills £1,816, so £184 left each month.\n\nThe largest loan the affordability check approves is £1,000 over 12 months.");
+  body.append(note("Swap your linked banks for a test customer."),
+    sbtn("Use test borrower", true, async () => {
+      closeSheet();
+      for (const b of [...S.banks]) await removeBank(b);
+      toast("Linking test borrower…");
+      if (!await api("sandbox_borrower")) return;
+      while (S.syncing) await new Promise(r => setTimeout(r, 300));
+      await syncFromServer();                          // adds the new bank once, same as a bank linked from the phone
+      toast("Test borrower linked. Try More → Take a loan");
+    }), sbtn("Cancel", false, closeSheet));
+}
+
+// Take a loan: at signing the borrower approves repayments at their bank (commercial VRP), the way Kestrel would.
+// ponytail: flat 9.9% a year for the demo, no real pricing or affordability decision.
+function showLoan() {
+  const body = sheet("Take a loan");
+  body.append(note("Borrow, then approve repayments once at your bank."));
+  let last = null;                                   // the latest affordability result, for the help text
+  sheetHelp(body, () => {
+    const c = calc();
+    return `Repayments\nYour bank will ask you to allow Rizvi Finance to collect up to ${money(c.limit)} a payment and ${money(c.limit)} a month until ${c.until}. That leaves room to catch up one missed month. No Direct Debit form.`
+      + `\n\nAffordability\nIncome and outgoings come from your linked banks' transactions. Transfers between your own accounts are left out and existing loan payments count as outgoings. Approved if the repayment is at most half of what's left each month.`
+      + (last ? `\n\nYour figures (${last.n} transactions, ${last.months} months)\nIncome ${money(last.inn)} a month, outgoings ${money(last.out)} (loan payments ${money(last.loans)}), ${money(last.spare)} left.` : "");
+  });
+  const box = document.createElement("div");
+  box.innerHTML = `<div class="amount"><span>£</span><input id="loanAmt" inputmode="decimal" value="1000" aria-label="Loan amount"></div>
+    <label class="lbl" for="loanTerm">Repay over</label>
+    <select id="loanTerm"><option value="6">6 months</option><option value="12" selected>12 months</option><option value="24">24 months</option></select>
+    <div class="info-box" id="loanSum"></div>`;
+  body.append(box);
+  const calc = () => {
+    const a = parseFloat(box.querySelector("#loanAmt").value) || 0, m = +box.querySelector("#loanTerm").value;
+    const per = Math.ceil(a * (1 + 0.099 * m / 12) / m * 100) / 100;
+    const end = new Date(); end.setMonth(end.getMonth() + m + 1);
+    return {a, m, per, limit: Math.ceil(per * 2), until: end.toISOString().slice(0, 10)};
+  };
+  const show = () => { const c = calc(); box.querySelector("#loanSum").textContent = `${money(c.per)} a month for ${c.m} months`; };
+  show();
+  const verdict = document.createElement("div");
+  body.append(sbtn("Check affordability", true, () => {
+    const c = calc();
+    if (!(c.a > 0)) return toast("Enter an amount");
+    if (!S.txs.length) return toast("Link a bank first so we can check affordability");
+    const k = last = afford(c.per);
+    verdict.innerHTML = ""; verdict.className = "info-box";
+    verdict.textContent = k.ok ? `Approved · ${money(k.spare)} left each month` : `Declined · only ${money(k.spare)} left each month. Try less or longer.`;
+    event(k.ok ? "Loan approved" : "Loan declined", `${money(c.a)} over ${c.m} months  ·  instalment ${money(c.per)}  ·  left over ${money(k.spare)}/month`, !k.ok);
+    if (k.ok) verdict.append(sbtn("Accept and set up repayments", true, () => accept(c)));
+    verdict.scrollIntoView({behavior: "smooth", block: "nearest"});
+  }), verdict);
+  async function accept(c) {
+    const r = await api("vrp_start", {max_payment: c.limit, per_month: c.limit, until: c.until});
+    if (!r) return;
+    event("Loan accepted", `${money(c.a)} over ${c.m} months  ·  consent ${r.consent_id} ${r.consent_status}`);
+    closeSheet();                                    // Link's modal sits under the sheet otherwise
+    Plaid.create({
+      token: r.link_token,
+      onSuccess: () => {
+        event("Repayments approved at the bank", r.consent_id);
+        const body = sheet("Loan agreed"); body.append(note(`Loan of ${money(c.a)} agreed. Repayments of ${money(c.per)} will be collected each month within the limits you approved.`),
+          sbtn("Collect first repayment", true, () => location.href = "/repay?amount=" + c.per), sbtn("Done", false, closeSheet));
+      },
+      onExit: err => { event("Link closed", err ? `${err.error_code}  ${err.error_message}` : "before approving", !!err); if (!err) toast("Repayments not set up yet"); },
+      onEvent: (name, md) => event(name, [md.institution_name, md.view_name, md.error_code].filter(Boolean).join("  ")),
+    }).open();
+  }
+  box.oninput = () => { show(); verdict.innerHTML = ""; verdict.className = ""; };
+}
+
+// Affordability from the linked banks' transactions (Plaid amounts: negative = money in).
+// Income = INCOME only; transfers between the person's own accounts are ignored both ways; existing loan payments count as commitments.
+// ponytail: approve if the instalment is at most half the monthly surplus; a real lender adds credit file and policy rules.
+function afford(per) {
+  let inn = 0, out = 0, loans = 0, first = S.txs[0].date, last = first;
+  for (const t of S.txs) {
+    const c = (t.personal_finance_category || {}).primary || "";
+    if (t.date < first) first = t.date; if (t.date > last) last = t.date;
+    if (c.startsWith("TRANSFER")) continue;
+    if (t.amount < 0) { if (c === "INCOME") inn -= t.amount; continue; }
+    out += t.amount; if (c === "LOAN_PAYMENTS") loans += t.amount;
+  }
+  const months = Math.max(1, Math.round((new Date(last) - new Date(first)) / 2.63e9));
+  const k = {n: S.txs.length, months, inn: inn / months, out: out / months, loans: loans / months};
+  k.spare = k.inn - k.out; k.ok = per <= k.spare / 2;
+  return k;
+}
+
+// Names, emails, phones and addresses the bank returned in /identity/get.
+function showPersonal() {
+  const who = S.ownerInfo;
+  if (!who) return toast(connected() ? "No identity data from these banks" : "Connect a bank first");
+  const body = sheet("Personal info");
+  body.append(note("What your bank has on file, read through Plaid Identity."));
+  for (const n of who.names || []) body.append(field("Name", n, n));
+  for (const e of who.emails || []) body.append(field(e.primary ? "Email (primary)" : "Email", e.data, e.data));
+  for (const p of who.phone_numbers || []) body.append(field(p.primary ? "Phone (primary)" : "Phone", p.data, p.data));
+  for (const a of who.addresses || []) {
+    const d = a.data || {}, line = ["street", "city", "region", "postal_code", "country"].map(k => d[k]).filter(Boolean).join(", ");
+    body.append(field(a.primary ? "Address (primary)" : "Address", line, line));
+  }
+}
+
+// One bank: act straight away. Several: ask which.
+function pickBank(title, fn) {
+  if (!connected()) return toast("Connect a bank first");
+  if (S.banks.length === 1) return fn(S.banks[0]);
+  const body = sheet(title);
+  for (const b of S.banks) {
+    const r = document.createElement("button"); r.className = "srow";
+    r.innerHTML = ic("bank") + esc(b.name) + (b.broken ? `<span style="margin-left:auto;color:var(--warn);font-size:13px">login required</span>` : "");
+    r.onclick = () => { closeSheet(); fn(b); };
+    body.append(r);
+  }
+}
+
+const bankActions = {
+  refresh: async b => { await loadBank(b); afterLoad(); },
+  reconnect: b => startLink(b),
+  expire: b => expireLogin(b),
+  remove: b => confirmRemove(b),
+};
+
+function bankMenu(b) {
+  const body = sheet(b.name);
+  body.append(
+    srow("refresh", "Refresh", () => bankActions.refresh(b)),
+    srow("link", b.broken ? "Reconnect (login required)" : "Reconnect", () => bankActions.reconnect(b)),
+    srow("warning", "Expire login", () => bankActions.expire(b)),
+    srow("close", "Remove " + b.name, () => bankActions.remove(b)));
+}
+
+function confirmRemove(b) {
+  const body = sheet(`Remove ${b.name}?`);
+  body.append(note("Its accounts and transactions leave the app, and Plaid invalidates the connection. You can link it again any time."),
+              sbtn("Remove bank", true, () => { closeSheet(); removeBank(b); }), sbtn("Keep it", false, closeSheet));
+}
+
+// ---------- profile ----------
+function openProfile() { renderProfile(); $("profile").hidden = false; $("profileScrim").hidden = false; }
+function closeProfile() { $("profile").hidden = true; $("profileScrim").hidden = true; }
+(function buildProfileMenu() {
+  const items = [
+    ["person", "Personal info", "What your bank has on file", showPersonal],
+    ["bank", "Account details", "Sort code, account number, IBAN", () => showDetails(defaultAccount())],
+    ["link", "Linked banks", "Add, reconnect or remove a bank", () => { closeProfile(); select("accounts"); }],
+    ["insights", "Insights", "Money in, money out, top merchants", () => { closeProfile(); select("insights"); }],
+    ["tune", "Advanced", "Connection, tools, logs", () => { closeProfile(); select("advanced"); }],
+    ["lock", "Lock app", "Sign in again with PIN or password", () => { closeProfile(); lock(); }],
+  ];
+  for (const [icon, title, sub, fn] of items) {
+    const b = document.createElement("button");
+    b.innerHTML = `${ic(icon)}<span class="mid"><b>${title}</b><small>${sub}</small></span><svg class="ic chev"><use href="#i-chevron"/></svg>`;
+    b.onclick = fn;
+    $("profileMenu").append(b);
+  }
+})();
+
+// ---------- sign in (demo: PIN 1234 or user_good / pass_good; nothing stored) ----------
+let pinMode = true;
+function setPinMode(on) {
+  pinMode = on;
+  const pass = $("pass");
+  $("user").hidden = on;
+  pass.value = ""; pass.className = on ? "pin" : "";
+  pass.placeholder = on ? "PIN" : "Password";
+  pass.inputMode = on ? "numeric" : "text";
+  on ? pass.setAttribute("maxlength", "4") : pass.removeAttribute("maxlength");
+  $("signIn").textContent = on ? "Unlock" : "Sign in";
+  $("usePin").textContent = on ? "Use username and password" : "Use PIN";
+  $("lockError").textContent = "";
+  (on ? pass : $("user")).focus();
+}
+function lockError(msg) { const e = $("lockError"); e.textContent = msg; e.classList.remove("go"); void e.offsetWidth; e.classList.add("go"); }
+function signIn() {
+  const pass = $("pass").value;
+  if (pinMode) {
+    if (pass === "1234") return unlock("PIN");
+    $("pass").value = ""; return lockError("Wrong PIN");
+  }
+  if ($("user").value.trim() === "user_good" && pass === "pass_good") return unlock("password");
+  lockError("Wrong username or password");
+}
+function lock() { sessionStorage.removeItem("unlocked"); S.locked = true; document.body.classList.add("locked"); $("lock").hidden = false; setPinMode(true); }
+function unlock(how) { sessionStorage.setItem("unlocked", "1"); S.locked = false; document.body.classList.remove("locked"); $("lock").hidden = true; closeSheet(); event("Signed in", how); select(S.pane, false); if (S.afterUnlock) { S.afterUnlock(); S.afterUnlock = null; } }
+
+$("lockForm").onsubmit = e => { e.preventDefault(); signIn(); };
+$("pass").addEventListener("input", e => { if (pinMode && e.target.value.length === 4) signIn(); });
+$("usePin").onclick = () => setPinMode(!pinMode);
+// Away for more than a minute: ask to sign in again (Link opens in a frame on this page, so it doesn't count).
+let hiddenAt = 0;
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) hiddenAt = Date.now();
+  else if (!S.locked && hiddenAt && Date.now() - hiddenAt > 60000) lock();
+});
+
+// ---------- wiring ----------
+document.querySelectorAll(".nav button").forEach(b => b.onclick = () => b.dataset.href ? location.href = b.dataset.href : select(b.dataset.pane));
+$("avatar").onclick = $("me").onclick = openProfile;
+$("profileClose").onclick = $("profileScrim").onclick = closeProfile;
+$("profileBankCard").onclick = () => { closeProfile(); select("accounts"); };
+$("refreshBtn").onclick = () => connected() ? reloadAll() : toast("Connect a bank first");
+$("addTop").onclick = $("addBank").onclick = $("addBank2").onclick = $("connect").onclick = () => startLink();
+$("accountsBtn").onclick = () => select("accounts");
+$("accountLine").onclick = () => connected() && showDetails(defaultAccount());
+$("seeAll").onclick = $("seeAll2").onclick = () => select("activity");
+$("noticeLeft").onclick = () => { S.noticeDismissed = true; $("notice").hidden = true; };
+const needBank = fn => () => connected() ? fn() : toast("Connect a bank first");
+$("aDeposit").onclick = needBank(() => showDetails(defaultAccount(), "Deposit funds"));
+$("aWithdraw").onclick = needBank(() => showMove("Withdraw"));
+$("aTransfer").onclick = needBank(() => showMove("Transfer"));
+$("aMore").onclick = showMore;
+$("expire").onclick = () => pickBank("Expire which login?", expireLogin);
+$("reconnectAdv").onclick = () => pickBank("Reconnect which bank?", b => startLink(b));
+$("search").addEventListener("input", e => {
+  S.query = e.target.value.trim();
+  if (S.query && S.pane !== "activity") select("activity");
+  renderTx();
+});
+document.addEventListener("click", e => {
+  const acc = e.target.closest("[data-acc]");
+  if (acc) return showDetails(allAccounts().find(a => a.account_id === acc.dataset.acc));
+  const act = e.target.closest("[data-act]");
+  if (act) {
+    if (act.dataset.act === "link") return startLink();
+    const b = S.banks.find(x => x.item_id === act.dataset.item);
+    if (b) bankActions[act.dataset.act](b);
+    return;
+  }
+  const bk = e.target.closest("[data-bank]");
+  if (bk) { const b = S.banks.find(x => x.item_id === bk.dataset.bank); if (b) bankMenu(b); }
+});
+document.addEventListener("keydown", e => {
+  if (e.key !== "Escape") return;
+  if ($("scrim")) closeSheet();
+  else if (!$("profile").hidden) closeProfile();
+  else if (S.query) { $("search").value = ""; S.query = ""; renderTx(); }
+});
+let wasWide = innerWidth >= 900;
+const fitSearch = () => $("search").placeholder = innerWidth >= 900 ? "Search transactions" : "Search";
+addEventListener("resize", () => { fitSearch(); if ((innerWidth >= 900) !== wasWide) { wasWide = !wasWide; renderTx(); } });
+fitSearch();
+
+// ---------- full-screen dot field (same surface as the phone app) ----------
+// A grid of points on a slowly rolling surface, seen in perspective. The pointer lifts the surface where it is.
+const net = (function () {
+  const cv = $("net"), g = cv.getContext("2d");
+  const COLS = 110, ROWS = 52, W = 24, D = 13;
+  const CAM_Y = 2.6, CAM_Z = 8, P = Math.atan2(CAM_Y, CAM_Z), SIN = Math.sin(P), COS = Math.cos(P);
+  const lift = {x: 0, z: -2}, aim = {x: 0, z: -2}, start = performance.now();
+  const field = {broken: false};
+  let w = 0, h = 0;
+  function size() {
+    const dpr = Math.min(devicePixelRatio || 1, 2);
+    w = innerWidth; h = innerHeight;
+    cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (calm) draw(0);
+  }
+  function draw(t) {
+    g.clearRect(0, 0, w, h);
+    lift.x += (aim.x - lift.x) * .06; lift.z += (aim.z - lift.z) * .06;
+    const focal = Math.max(w, h * 1.4) * .62, cx = w * .5, cy = h * .30;
+    for (let r = 0; r < ROWS; r++) {
+      const z = (r / (ROWS - 1) - .5) * D;
+      for (let c = 0; c < COLS; c++) {
+        const x = (c / (COLS - 1) - .5) * W;
+        const wave = Math.sin(x * .5 + t * .55) * Math.cos(z * .65 + t * .45) * .45 + Math.sin(x * .16 - t * .3) * .35;
+        const dx = x - lift.x, dz = z - lift.z, bump = Math.exp(-(dx * dx + dz * dz) * .3) * 1.2;
+        const dy = wave + bump - CAM_Y, dzc = z - CAM_Z;
+        const depth = -dy * SIN - dzc * COS;
+        if (depth < .5) continue;
+        const sx = cx + x * focal / depth, sy = cy - (dy * COS - dzc * SIN) * focal / depth;
+        if (sx < -4 || sx > w + 4 || sy < -4 || sy > h + 4) continue;
+        const e = wave + bump, s = Math.max(.6, (1.1 + e * .9) * 7 / depth);
+        const a = Math.min(.9, Math.max(.1, .32 + e * .38)) * Math.min(1, 9 / depth);
+        g.fillStyle = e > .9 ? `rgba(94,230,255,${Math.min(1, a + .15)})` : field.broken ? `rgba(255,175,190,${a})` : `rgba(170,210,255,${a})`;
+        g.fillRect(sx - s / 2, sy - s / 2, s, s);
+      }
+    }
+  }
+  addEventListener("pointermove", e => { aim.x = (e.clientX / w * 2 - 1) * W * .4; aim.z = (e.clientY / h * 2 - 1) * D * .5; });
+  document.addEventListener("pointerleave", () => { aim.x = 0; aim.z = -2; });
+  addEventListener("resize", size);
+  size();
+  if (!calm) (function loop(t) { if (!document.hidden) draw((t - start) / 1000); requestAnimationFrame(loop); })(start);
+  return field;
+})();
+
+// ---------- start ----------
+select("home", false);
+setPinMode(true);
+renderAll();
+// Screenshot mode for the docs: ?shot=<pane>[&sheet=…][&profile=1] skips the demo PIN and opens that view once data has loaded.
+const P = new URLSearchParams(location.search);
+(async function start() {
+  if (PANE_NAMES[P.get("pane")]) S.pane = P.get("pane");          // deep links from the Loans page
+  if (P.get("sheet") === "loan") S.afterUnlock = showLoan;
+  if (sessionStorage.getItem("unlocked")) unlock("still signed in");
+  await syncFromServer();
+  setInterval(syncFromServer, 6000);
+  if (!P.has("shot")) return;
+  const shot = P.get("shot");
+  if (shot !== "lock") unlock("screenshot mode");
+  if (PANE_NAMES[shot]) select(shot, false);
+  if (P.get("q")) { $("search").value = P.get("q"); S.query = P.get("q"); select("activity", false); renderTx(); }
+  if (P.has("expire") && S.banks[0]) await expireLogin(S.banks[0]);
+  if (P.has("profile")) openProfile();
+  const sh = P.get("sheet"), first = defaultAccount();
+  if (sh === "details") showDetails(first);
+  if (sh === "deposit") showDetails(first, "Deposit funds");
+  if (sh === "withdraw") showMove("Withdraw");
+  if (sh === "transfer") { showMove("Transfer"); $("amt").value = "250.00"; }
+  if (sh === "review") { showMove("Transfer"); $("amt").value = "250.00"; document.querySelector(".sbtn.dark").click(); }
+  if (sh === "more") showMore();
+  if (sh === "personal") showPersonal();
+  if (sh === "bank" && S.banks[0]) bankMenu(S.banks[0]);
+  if (sh === "remove" && S.banks[0]) confirmRemove(S.banks[0]);
+  if (sh === "pick") pickBank("Reconnect which bank?", () => {});
+  document.body.dataset.ready = "1";
+})();
+</script>
+</body>
+</html>
